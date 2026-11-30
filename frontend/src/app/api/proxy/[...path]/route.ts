@@ -1,0 +1,34 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
+
+// Browser code calls /api/proxy/<backend path>; this adds the token from the cookie
+// and forwards to the Spring Boot backend. The backend still enforces every role rule.
+async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
+  const { path } = await ctx.params;
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value;
+  if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const search = new URL(req.url).search;
+  const hasBody = !["GET", "HEAD"].includes(req.method);
+  let res: Response;
+  try {
+    res = await fetch(`${BACKEND_URL}/api/${path.join("/")}${search}`, {
+      method: req.method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": req.headers.get("content-type") ?? "application/json",
+      },
+      body: hasBody ? await req.text() : undefined,
+      cache: "no-store",
+    });
+  } catch {
+    return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });
+  }
+  return new NextResponse(await res.text(), {
+    status: res.status,
+    headers: { "Content-Type": res.headers.get("content-type") ?? "application/json" },
+  });
+}
+
+export { handler as GET, handler as POST, handler as PUT, handler as PATCH, handler as DELETE };

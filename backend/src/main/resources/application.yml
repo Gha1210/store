@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: store-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/store}
+    username: ${DB_USER:store}
+    password: ${DB_PASSWORD:store}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
+  flyway:
+    enabled: true
+    # Supabase already has V1+V2 applied: treat that state as version 2 and only run newer migrations
+    baseline-on-migrate: true
+    baseline-version: "2"
+server:
+  port: 8080
+app:
+  jwt:
+    secret: ${JWT_SECRET:}              # required, at least 32 characters
+    expiration-minutes: 720
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  admin:                                 # optional: creates the first admin when none exists
+    phone: ${ADMIN_PHONE:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:Admin}
