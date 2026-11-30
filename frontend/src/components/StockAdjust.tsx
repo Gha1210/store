@@ -1,0 +1,53 @@
+"use client";
+
+import { useState } from "react";
+import { api, json } from "@/lib/api";
+
+export default function StockAdjust(props: { variantId: number; onDone: () => void; onCancel: () => void }) {
+  const [reason, setReason] = useState<"RESTOCK" | "MANUAL_ADJUST">("RESTOCK");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const delta = Number(amount);
+    if (!Number.isInteger(delta) || delta === 0) {
+      setError("أدخل رقماً صحيحاً غير الصفر");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await api(`admin/variants/${props.variantId}/stock`, { method: "POST", ...json({ delta, reason, note }) });
+      props.onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel">
+      <div className="toolbar">
+        <label className="field">النوع
+          <select className="input" value={reason} onChange={(e) => setReason(e.target.value as "RESTOCK" | "MANUAL_ADJUST")}>
+            <option value="RESTOCK">إضافة مخزون جديد (+)</option>
+            <option value="MANUAL_ADJUST">تصحيح يدوي (+ أو −)</option>
+          </select>
+        </label>
+        <label className="field">الكمية
+          <input className="input" style={{ minWidth: 90, width: 90 }} value={amount} inputMode="numeric"
+                 onChange={(e) => setAmount(e.target.value)} placeholder={reason === "RESTOCK" ? "10" : "-2"} dir="ltr" />
+        </label>
+        <label className="field">ملاحظة {reason === "MANUAL_ADJUST" ? "(مطلوبة)" : "(اختياري)"}
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} style={{ minWidth: 240 }} />
+        </label>
+        <button className="btn btn-primary btn-small" disabled={busy} onClick={submit}>حفظ</button>
+        <button className="btn btn-small" onClick={props.onCancel}>إلغاء</button>
+      </div>
+      {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
+    </div>
+  );
+}

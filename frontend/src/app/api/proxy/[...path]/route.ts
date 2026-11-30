@@ -25,7 +25,8 @@ async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> 
   } catch {
     return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });
   }
-  return new NextResponse(await res.text(), {
+  const noBody = res.status === 204 || res.status === 304;
+  return new NextResponse(noBody ? null : await res.text(), {
     status: res.status,
     headers: { "Content-Type": res.headers.get("content-type") ?? "application/json" },
   });
