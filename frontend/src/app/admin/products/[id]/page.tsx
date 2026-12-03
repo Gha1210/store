@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
@@ -116,8 +116,8 @@ export default function ProductPage() {
           <thead><tr><th>اللون</th><th>المقاس</th><th>SKU</th><th>المخزون</th><th>حد التنبيه</th><th></th></tr></thead>
           <tbody>
             {p.variants.map((v) => (
-              <>
-                <tr key={v.id}>
+              <Fragment key={v.id}>
+                <tr>
                   {editId === v.id ? (
                     <>
                       <td><input className="input" style={{ marginTop: 0 }} value={ev.color} onChange={(e) => setEv({ ...ev, color: e.target.value })} /></td>
@@ -144,12 +144,12 @@ export default function ProductPage() {
                   )}
                 </tr>
                 {(adjustId === v.id || historyId === v.id) && (
-                  <tr key={`x${v.id}`}><td colSpan={6}>
+                  <tr><td colSpan={6}>
                     {adjustId === v.id && <StockAdjust variantId={v.id} onCancel={() => setAdjustId(null)} onDone={() => { setAdjustId(null); load(); }} />}
                     {historyId === v.id && <Movements variantId={v.id} />}
                   </td></tr>
                 )}
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>
