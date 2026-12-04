@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
 const titles: Record<string, string> = {
-  orders: "سجل الطلبات",
   products: "الموديلات",
   inventory: "الجرد",
   employees: "الموظفون والدوام",
