@@ -1,4 +1,5 @@
 target/
+uploads/
 node_modules/
 .next/
 .idea/

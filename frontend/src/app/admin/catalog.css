@@ -6,6 +6,12 @@
 .form-grid .wide { grid-column: 1 / -1; }
 .sub-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr .8fr .8fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
 .img-row { display: grid; grid-template-columns: 1fr 1fr 3fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
+.img-row-file { grid-template-columns: 48px 1fr 1fr 3fr auto; }
+.thumb-box { display: flex; align-items: flex-end; }
+.thumb-loading { animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .4; } to { opacity: 1; } }
+.file-btn { cursor: pointer; display: inline-flex; align-items: center; }
+.file-btn.disabled { opacity: .6; cursor: progress; }
 .btn-danger { color: var(--red); border-color: #e7c4c4; }
 .btn-small { padding: 6px 10px; font-size: 13px; }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -18,4 +24,4 @@
 .link { color: var(--teal); font-weight: 600; }
 .pos { color: #15803d; font-weight: 600; }
 .neg { color: var(--red); font-weight: 600; }
-@media (max-width: 900px) { .form-grid, .sub-row, .img-row { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .form-grid, .sub-row, .img-row, .img-row-file { grid-template-columns: 1fr; } }

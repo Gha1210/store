@@ -14,6 +14,10 @@ spring:
     # Supabase already has V1+V2 applied: treat that state as version 2 and only run newer migrations
     baseline-on-migrate: true
     baseline-version: "2"
+  servlet:
+    multipart:
+      max-file-size: 10MB        # the admin page shrinks photos first; this is the hard limit
+      max-request-size: 10MB
 server:
   port: 8080
 app:
@@ -22,6 +26,12 @@ app:
     expiration-minutes: 720
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  storage:                               # product images
+    supabase-url: ${SUPABASE_URL:}                 # e.g. https://<ref>.supabase.co ; empty = local folder
+    supabase-service-key: ${SUPABASE_SERVICE_KEY:} # secret, backend only
+    supabase-bucket: ${SUPABASE_BUCKET:product-images}
+    local-dir: ${UPLOAD_DIR:uploads}               # used only without Supabase (development)
+    public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
   admin:                                 # optional: creates the first admin when none exists
     phone: ${ADMIN_PHONE:}
     password: ${ADMIN_PASSWORD:}

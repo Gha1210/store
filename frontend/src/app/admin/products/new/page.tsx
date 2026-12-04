@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
+import { uploadImage } from "@/lib/upload";
 
 type VRow = { color: string; size: string; sku: string; initialQty: string; lowStockThreshold: string };
-type IRow = { kind: ImageKind; color: string; url: string };
+// key: stable React key; uploading: file picked from the device and still being sent
+type IRow = { key: number; kind: ImageKind; color: string; url: string; uploading?: boolean };
+let nextKey = 1;
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -27,13 +30,34 @@ export default function NewProductPage() {
   }, []);
 
   const setV = (i: number, patch: Partial<VRow>) => setVariants((vs) => vs.map((v, k) => (k === i ? { ...v, ...patch } : v)));
-  const setI = (i: number, patch: Partial<IRow>) => setImgs((xs) => xs.map((v, k) => (k === i ? { ...v, ...patch } : v)));
+  const setI = (key: number, patch: Partial<IRow>) => setImgs((xs) => xs.map((v) => (v.key === key ? { ...v, ...patch } : v)));
+
+  // First photo = front, second = back, the rest = extra (can be changed per row).
+  function pickFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setError("");
+    const picked = Array.from(files);
+    const rows = picked.map((_, i): IRow => {
+      const n = imgs.length + i;
+      return { key: nextKey++, kind: n === 0 ? "FRONT" : n === 1 ? "BACK" : "EXTRA", color: "", url: "", uploading: true };
+    });
+    setImgs((xs) => [...xs, ...rows]);
+    rows.forEach((row, i) => {
+      uploadImage(picked[i])
+        .then((url) => setI(row.key, { url, uploading: false }))
+        .catch((e) => {
+          setImgs((cur) => cur.filter((x) => x.key !== row.key));
+          setError(`${picked[i].name}: ${(e as Error).message}`);
+        });
+    });
+  }
 
   async function submit() {
     setError("");
     if (!name.trim() || !wholesale || !sale) { setError("الاسم وسعر الجملة وسعر البيع مطلوبة"); return; }
     const vs = variants.filter((v) => v.color.trim() || v.size.trim());
     if (vs.some((v) => !v.color.trim() || !v.size.trim())) { setError("كل متغير يحتاج لوناً ومقاساً"); return; }
+    if (imgs.some((x) => x.uploading)) { setError("انتظر حتى ينتهي رفع الصور"); return; }
     setBusy(true);
     try {
       const created = await api<ProductDetail>("admin/products", {
@@ -103,20 +127,32 @@ export default function NewProductPage() {
       </div>
 
       <div className="card">
-        <h3>الصور (روابط)</h3>
-        {imgs.map((x, i) => (
-          <div className="img-row" key={i}>
+        <h3>الصور</h3>
+        {imgs.map((x) => (
+          <div className="img-row img-row-file" key={x.key}>
+            <div className="thumb-box">
+              {x.uploading ? <div className="thumb-empty thumb-loading" /> : x.url ? <img className="thumb" src={x.url} alt="" /> : <div className="thumb-empty" />}
+            </div>
             <label className="field">النوع
-              <select className="input" value={x.kind} onChange={(e) => setI(i, { kind: e.target.value as ImageKind })}>
+              <select className="input" value={x.kind} onChange={(e) => setI(x.key, { kind: e.target.value as ImageKind })}>
                 {(Object.keys(kindLabels) as ImageKind[]).map((k) => <option key={k} value={k}>{kindLabels[k]}</option>)}
               </select>
             </label>
-            <label className="field">اللون (اختياري)<input className="input" value={x.color} onChange={(e) => setI(i, { color: e.target.value })} /></label>
-            <label className="field">رابط الصورة<input className="input" value={x.url} onChange={(e) => setI(i, { url: e.target.value })} dir="ltr" placeholder="https://..." /></label>
-            <button className="btn btn-small btn-danger" onClick={() => setImgs((xs) => xs.filter((_, k) => k !== i))}>حذف</button>
+            <label className="field">اللون (اختياري)<input className="input" value={x.color} onChange={(e) => setI(x.key, { color: e.target.value })} /></label>
+            {x.uploading ? <div className="muted">جارٍ رفع الصورة...</div> : (
+              <label className="field">رابط الصورة<input className="input" value={x.url} onChange={(e) => setI(x.key, { url: e.target.value })} dir="ltr" placeholder="https://..." /></label>
+            )}
+            <button className="btn btn-small btn-danger" onClick={() => setImgs((xs) => xs.filter((v) => v.key !== x.key))}>حذف</button>
           </div>
         ))}
-        <button className="btn btn-small" onClick={() => setImgs((xs) => [...xs, { kind: "FRONT", color: "", url: "" }])}>+ صورة</button>
+        <div className="toolbar">
+          {/* accept="image/*" lets a phone offer both the camera and the gallery */}
+          <label className="btn btn-small btn-primary file-btn">
+            + صور من الجهاز
+            <input type="file" accept="image/*" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+          <button className="btn btn-small" onClick={() => setImgs((xs) => [...xs, { key: nextKey++, kind: xs.length ? "EXTRA" : "FRONT", color: "", url: "" }])}>+ رابط صورة</button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}

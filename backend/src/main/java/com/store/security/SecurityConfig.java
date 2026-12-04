@@ -34,6 +34,7 @@ public class SecurityConfig {
                 // "/error" must stay open: Spring forwards 4xx/5xx there, and without this the
                 // forward is treated as anonymous and every error turns into a 401
                 .requestMatchers("/api/health", "/api/auth/login", "/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()   // local dev images only
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "EMPLOYEE")
                 .anyRequest().authenticated())

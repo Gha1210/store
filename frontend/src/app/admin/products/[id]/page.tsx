@@ -6,6 +6,7 @@ import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import StockAdjust from "@/components/StockAdjust";
 import Movements from "@/components/Movements";
+import { uploadImage } from "@/lib/upload";
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
@@ -82,6 +83,26 @@ export default function ProductPage() {
     await api(`admin/products/${id}/images`, { method: "POST", ...json({ kind: ni.kind, color: ni.color, url: ni.url, sortOrder: p?.images.length ?? 0 }) });
     setNi({ kind: "FRONT", color: "", url: "" });
   }, "تمت إضافة الصورة");
+
+  // Upload from PC/phone, then attach each photo with the type and color chosen in the row.
+  const [uploading, setUploading] = useState(0);
+  const addFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const list = Array.from(files);
+    const start = p?.images.length ?? 0;
+    setUploading(list.length);
+    run(async () => {
+      try {
+        for (const [i, f] of list.entries()) {
+          const url = await uploadImage(f);
+          await api(`admin/products/${id}/images`, { method: "POST", ...json({ kind: ni.kind, color: ni.color, url, sortOrder: start + i }) });
+          setUploading((n) => n - 1);
+        }
+      } finally {
+        setUploading(0);
+      }
+    }, list.length > 1 ? `تمت إضافة ${list.length} صور` : "تمت إضافة الصورة");
+  };
 
   async function remove() {
     if (!confirm("إخفاء هذا الموديل من القوائم؟ الطلبات القديمة ستبقى كما هي.")) return;
@@ -198,7 +219,16 @@ export default function ProductPage() {
           </label>
           <label className="field">اللون (اختياري)<input className="input" value={ni.color} onChange={(e) => setNi({ ...ni, color: e.target.value })} /></label>
           <label className="field">رابط الصورة<input className="input" value={ni.url} onChange={(e) => setNi({ ...ni, url: e.target.value })} dir="ltr" placeholder="https://..." /></label>
-          <button className="btn btn-primary btn-small" onClick={addImage}>إضافة</button>
+          <button className="btn btn-small" onClick={addImage} disabled={!ni.url.trim()}>إضافة الرابط</button>
+        </div>
+        <div className="toolbar">
+          {/* accept="image/*" lets a phone offer both the camera and the gallery */}
+          <label className={`btn btn-small btn-primary file-btn${uploading ? " disabled" : ""}`}>
+            {uploading ? `جارٍ رفع ${uploading} ...` : "+ صور من الجهاز"}
+            <input type="file" accept="image/*" multiple hidden disabled={uploading > 0}
+              onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+          <span className="muted">تُضاف بالنوع واللون المختارين أعلاه</span>
         </div>
       </div>
     </>

@@ -19,7 +19,8 @@ async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> 
         Authorization: `Bearer ${token}`,
         "Content-Type": req.headers.get("content-type") ?? "application/json",
       },
-      body: hasBody ? await req.text() : undefined,
+      // raw bytes, not text: image uploads (multipart) must reach the backend unchanged
+      body: hasBody ? await req.arrayBuffer() : undefined,
       cache: "no-store",
     });
   } catch {
