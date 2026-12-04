@@ -8,7 +8,7 @@ import {
   type OrderDetail, type OrderMeta, type OrderStatus, type PaymentStatus,
   methodLabels, paymentLabels, paymentTone, sourceLabels, statusActions, statusLabels, statusTone,
 } from "@/lib/types";
-import { dateOnly, dateTime, money, whatsapp } from "@/lib/format";
+import { dateOnly, dateTime, money, toNum, whatsapp } from "@/lib/format";
 import { uploadImage } from "@/lib/upload";
 import OrderForm, { type Line, type OrderValues } from "@/components/OrderForm";
 import Icon from "@/components/Icon";
@@ -111,7 +111,12 @@ export default function OrderPage() {
     }
   }
 
-  if (!o) return error ? <div className="error" role="alert">{error}</div> : <div className="loading">جارٍ التحميل...</div>;
+  if (!o) return error ? (
+    <>
+      <Link href="/admin/orders" className="back"><Icon name="back" size={16} />الطلبات</Link>
+      <div className="error" role="alert">{error}</div>
+    </>
+  ) : <div className="loading">جارٍ التحميل...</div>;
 
   const header = (
     <div>
@@ -177,8 +182,8 @@ export default function OrderPage() {
   return (
     <>
       {header}
-      {error && <div className="error" role="alert">{error}</div>}
-      {msg && <div className="notice" role="status"><Icon name="check" size={18} />{msg}</div>}
+      {error && <div className="error flash" role="alert">{error}</div>}
+      {msg && <div className="notice flash" role="status"><Icon name="check" size={18} />{msg}</div>}
 
       {o.pendingDelete && (
         <section className="card attention" aria-label="طلب حذف">
@@ -331,8 +336,8 @@ export default function OrderPage() {
           <div className="form-actions">
             <button className="btn btn-primary" disabled={busy} onClick={() => {
               const cost = deliveryCost.trim();
-              if (cost && !(Number(cost) >= 0)) { setError("تكلفة التوصيل يجب أن تكون رقماً"); return; }
-              run(() => post("delivery", { deliveryNotes, deliveryCost: cost ? Number(cost) : null }), "تم حفظ بيانات التوصيل");
+              const c = toNum(cost); if (c !== null && !(c >= 0 && c < 1000)) { setError("تكلفة التوصيل يجب أن تكون رقماً موجباً"); return; }
+              run(() => post("delivery", { deliveryNotes, deliveryCost: c }), "تم حفظ بيانات التوصيل");
             }}>حفظ</button>
           </div>
         </section>

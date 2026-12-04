@@ -3,6 +3,7 @@ package com.store.order;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -28,7 +29,7 @@ public final class OrderDtos {
                                @NotBlank @Size(max = 500) String address,
                                LocalDate deliveryDate,
                                /** What the customer pays for delivery; null = the default from settings. */
-                               @DecimalMin("0.00") @DecimalMax("999.99") BigDecimal deliveryFee,
+                               @DecimalMin("0.00") @DecimalMax("999.99") @Digits(integer = 3, fraction = 2) BigDecimal deliveryFee,
                                @NotNull PaymentMethod paymentMethod,
                                Long adCampaignId,
                                @Size(max = 1000) String notes,
@@ -39,7 +40,7 @@ public final class OrderDtos {
     public record PaymentRequest(@NotNull PaymentStatus paymentStatus, @Size(max = 2000) String proofUrl) {}
 
     public record DeliveryRequest(@Size(max = 1000) String deliveryNotes,
-                                  @DecimalMin("0.00") BigDecimal deliveryCost) {}
+                                  @DecimalMin("0.00") @DecimalMax("999.99") @Digits(integer = 3, fraction = 2) BigDecimal deliveryCost) {}
 
     public record DeleteRequest(@Size(max = 500) String reason) {}
 

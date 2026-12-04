@@ -2,6 +2,8 @@ package com.store.catalog;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,15 +32,15 @@ public final class CatalogDtos {
     public record ProductRequest(@NotNull Long categoryId,
                                  @NotBlank @Size(max = 160) String name,
                                  @Size(max = 2000) String description,
-                                 @NotNull @DecimalMin("0.00") BigDecimal wholesalePrice,
-                                 @NotNull @DecimalMin("0.00") BigDecimal salePrice,
+                                 @NotNull @DecimalMin("0.00") @Digits(integer = 6, fraction = 2) BigDecimal wholesalePrice,
+                                 @NotNull @DecimalMin("0.00") @Digits(integer = 6, fraction = 2) BigDecimal salePrice,
                                  ProductStatus status) {}
 
     public record ProductCreateRequest(@NotNull Long categoryId,
                                        @NotBlank @Size(max = 160) String name,
                                        @Size(max = 2000) String description,
-                                       @NotNull @DecimalMin("0.00") BigDecimal wholesalePrice,
-                                       @NotNull @DecimalMin("0.00") BigDecimal salePrice,
+                                       @NotNull @DecimalMin("0.00") @Digits(integer = 6, fraction = 2) BigDecimal wholesalePrice,
+                                       @NotNull @DecimalMin("0.00") @Digits(integer = 6, fraction = 2) BigDecimal salePrice,
                                        ProductStatus status,
                                        @Valid List<VariantRequest> variants,
                                        @Valid List<ImageRequest> images) {}
@@ -46,20 +48,20 @@ public final class CatalogDtos {
     public record VariantRequest(@NotBlank @Size(max = 40) String color,
                                  @NotBlank @Size(max = 20) String size,
                                  @Size(max = 60) String sku,
-                                 @Min(0) Integer initialQty,
-                                 @Min(0) Integer lowStockThreshold) {}
+                                 @Min(0) @Max(100000) Integer initialQty,
+                                 @Min(0) @Max(10000) Integer lowStockThreshold) {}
 
     public record VariantUpdateRequest(@NotBlank @Size(max = 40) String color,
                                        @NotBlank @Size(max = 20) String size,
                                        @Size(max = 60) String sku,
-                                       @NotNull @Min(0) Integer lowStockThreshold) {}
+                                       @NotNull @Min(0) @Max(10000) Integer lowStockThreshold) {}
 
     public record ImageRequest(@NotNull ImageKind kind,
                                @Size(max = 40) String color,
                                @NotBlank @Size(max = 2000) String url,
                                Integer sortOrder) {}
 
-    public record StockAdjustRequest(@NotNull Integer delta,
+    public record StockAdjustRequest(@NotNull @Min(-100000) @Max(100000) Integer delta,
                                      @NotNull StockReason reason,
                                      @Size(max = 500) String note) {}
 }

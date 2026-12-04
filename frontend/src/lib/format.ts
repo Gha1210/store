@@ -14,3 +14,26 @@ export function whatsapp(phone: string, text?: string) {
 }
 
 export const money = (n: number) => n.toFixed(2);
+
+/**
+ * Reads a number the way staff type it: Arabic digits (١٢٫٥) or Latin (12.5), with "٫" or "," as the decimal point.
+ * Returns null for an empty field and NaN for anything that isn't a number.
+ */
+export function toNum(text: string | number | null | undefined): number | null {
+  if (text === null || text === undefined) return null;
+  const s = String(text).trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٫,]/g, ".");
+  if (s === "") return null;
+  return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+
+/** A price check shared by the product forms: required, not negative, at most 2 decimals. Returns an error or null. */
+export function priceError(label: string, text: string): string | null {
+  const n = toNum(text);
+  if (n === null) return `أدخل ${label}`;
+  if (Number.isNaN(n) || n < 0) return `${label} يجب أن يكون رقماً موجباً`;
+  if (Math.round(n * 100) !== n * 100 && Math.abs(Math.round(n * 100) - n * 100) > 1e-6) return `${label}: خانتان عشريتان على الأكثر`;
+  return null;
+}

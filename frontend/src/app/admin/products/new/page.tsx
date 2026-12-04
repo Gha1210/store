@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { priceError, toNum } from "@/lib/format";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
@@ -56,7 +57,9 @@ export default function NewProductPage() {
 
   async function submit() {
     setError("");
-    if (!name.trim() || !wholesale || !sale) { setError("الاسم وسعر الجملة وسعر البيع مطلوبة"); return; }
+    if (!name.trim()) { setError("أدخل اسم الموديل"); return; }
+    const bad = priceError("سعر الجملة", wholesale) || priceError("سعر البيع", sale);
+    if (bad) { setError(bad); return; }
     const vs = variants.filter((v) => v.color.trim() || v.size.trim());
     if (vs.some((v) => !v.color.trim() || !v.size.trim())) { setError("كل متغير يحتاج لوناً ومقاساً"); return; }
     if (imgs.some((x) => x.uploading)) { setError("انتظر حتى ينتهي رفع الصور"); return; }
@@ -66,10 +69,10 @@ export default function NewProductPage() {
         method: "POST",
         ...json({
           categoryId: Number(categoryId), name, description, status,
-          wholesalePrice: Number(wholesale), salePrice: Number(sale),
+          wholesalePrice: toNum(wholesale), salePrice: toNum(sale),
           variants: vs.map((v) => ({
             color: v.color, size: v.size, sku: v.sku,
-            initialQty: Number(v.initialQty) || 0, lowStockThreshold: Number(v.lowStockThreshold) || 2,
+            initialQty: toNum(v.initialQty) ?? 0, lowStockThreshold: toNum(v.lowStockThreshold) ?? 2,
           })),
           images: imgs.filter((x) => x.url.trim()).map((x, i) => ({ kind: x.kind, color: x.color, url: x.url, sortOrder: i })),
         }),
@@ -170,7 +173,7 @@ export default function NewProductPage() {
         </div>
       </section>
 
-      {error && <div className="error" role="alert">{error}</div>}
+      {error && <div className="error flash" role="alert">{error}</div>}
       <div className="toolbar">
         <button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "جارٍ الحفظ..." : "حفظ الموديل"}</button>
         <button className="btn" onClick={() => router.push("/admin/products")}>إلغاء</button>

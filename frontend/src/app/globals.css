@@ -202,6 +202,19 @@ select.input {
 }
 .error { background: var(--red-wash); color: var(--red); border: 1px solid #f6cfca; }
 .notice { background: var(--accent-wash); color: var(--accent-deep); border: 1px solid #ecc9cd; }
+/* Result of an action on a long page: pinned to the bottom of the screen so it is seen wherever the button was. */
+.flash {
+  position: fixed; z-index: 40; inset-inline: 0; bottom: 20px; margin-inline: auto;
+  width: max-content; max-width: min(560px, calc(100vw - 32px));
+  box-shadow: 0 8px 24px rgba(62, 1, 7, .16); animation: flash-in .18s ease-out;
+}
+@keyframes flash-in { from { opacity: 0; transform: translateY(8px); } }
+/* Success fades away on its own; errors stay until the next action. */
+.notice.flash { animation: flash-in .18s ease-out, flash-out .3s ease-in 4s forwards; }
+@keyframes flash-out { to { opacity: 0; visibility: hidden; transform: translateY(8px); } }
+
+.not-found { min-height: 60vh; display: grid; place-content: center; text-align: center; gap: 12px; padding: 24px; }
+.not-found h1 { font-size: var(--fs-lg); }
 
 .empty { padding: 48px 24px; text-align: center; }
 .empty h2 { margin-bottom: 4px; }

@@ -57,7 +57,7 @@ public class CatalogService {
         var params = new MapSqlParameterSource()
             .addValue("categoryId", categoryId, Types.BIGINT)
             .addValue("status", blankToNull(status), Types.VARCHAR)
-            .addValue("q", q == null || q.isBlank() ? null : "%" + q.trim() + "%", Types.VARCHAR);
+            .addValue("q", com.store.common.Like.contains(q), Types.VARCHAR);
         return jdbc.query(sql, params, (rs, i) -> new ProductSummary(
             rs.getLong("id"), rs.getString("name"), rs.getString("status"),
             rs.getBigDecimal("wholesale_price"), rs.getBigDecimal("sale_price"),
@@ -106,8 +106,8 @@ public class CatalogService {
         int qty = r.initialQty() == null ? 0 : r.initialQty();
         ProductVariant v = new ProductVariant();
         v.setProductId(productId);
-        v.setColor(r.color().trim());
-        v.setSize(r.size().trim());
+        v.setColor(clean(r.color()));
+        v.setSize(clean(r.size()).toUpperCase(java.util.Locale.ROOT));
         v.setSku(blankToNull(r.sku()));
         v.setStockQty(qty);
         v.setLowStockThreshold(r.lowStockThreshold() == null ? 2 : r.lowStockThreshold());
@@ -122,9 +122,9 @@ public class CatalogService {
     @Transactional
     public VariantDto updateVariant(Long variantId, VariantUpdateRequest r) {
         ProductVariant v = variants.findById(variantId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Variant not found"));
-        v.setColor(r.color().trim());
-        v.setSize(r.size().trim());
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "القطعة غير موجودة"));
+        v.setColor(clean(r.color()));
+        v.setSize(clean(r.size()).toUpperCase(java.util.Locale.ROOT));
         v.setSku(blankToNull(r.sku()));
         v.setLowStockThreshold(r.lowStockThreshold());
         return toDto(variants.saveAndFlush(v));
@@ -149,7 +149,7 @@ public class CatalogService {
     @Transactional
     public void deleteImage(Long imageId) {
         if (!images.existsById(imageId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "الصورة غير موجودة");
         }
         images.deleteById(imageId);
     }
@@ -157,13 +157,13 @@ public class CatalogService {
     // ---------- helpers ----------
     private Product findProduct(Long id) {
         return products.findByIdAndDeletedAtIsNull(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "الموديل غير موجود"));
     }
 
     private void apply(Product p, Long categoryId, String name, String description,
                        java.math.BigDecimal wholesale, java.math.BigDecimal sale, ProductStatus status) {
         if (!categories.existsById(categoryId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown category");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "التصنيف غير موجود");
         }
         p.setCategoryId(categoryId);
         p.setName(name.trim());
@@ -171,6 +171,11 @@ public class CatalogService {
         p.setWholesalePrice(wholesale);
         p.setSalePrice(sale);
         p.setStatus(status == null ? ProductStatus.ACTIVE : status);
+    }
+
+    /** Trim and squeeze inner spaces, so "أسود  فاتح " and "أسود فاتح" are the same colour. Sizes are also upper-cased (m = M). */
+    static String clean(String s) {
+        return s == null ? null : s.trim().replaceAll("\\s+", " ");
     }
 
     static String blankToNull(String s) {

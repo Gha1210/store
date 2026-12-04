@@ -41,14 +41,14 @@ public class SecurityConfig {
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> {
                     res.setStatus(401);
-                    res.setContentType("application/json");
-                    res.getWriter().write("{\"error\":\"Unauthorized\"}");
+                    res.setContentType("application/json;charset=UTF-8");
+                    res.getWriter().write("{\"error\":\"سجّل الدخول أولاً\"}");
                 })
                 // logged in, but the role is not allowed here
                 .accessDeniedHandler((req, res, ex) -> {
                     res.setStatus(403);
-                    res.setContentType("application/json");
-                    res.getWriter().write("{\"error\":\"Forbidden\"}");
+                    res.setContentType("application/json;charset=UTF-8");
+                    res.getWriter().write("{\"error\":\"ليست لديك صلاحية لهذا الإجراء\"}");
                 }))
             .addFilterBefore(new JwtAuthFilter(jwt, users), UsernamePasswordAuthenticationFilter.class);
         return http.build();

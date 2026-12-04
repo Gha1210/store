@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { priceError, toNum } from "@/lib/format";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import StockAdjust from "@/components/StockAdjust";
@@ -64,21 +65,25 @@ export default function ProductPage() {
     try { await fn(); if (ok) setMsg(ok); await load(); } catch (e) { setError((e as Error).message); }
   }
 
-  const saveDetails = () => run(() => api(`admin/products/${id}`, {
-    method: "PUT",
-    ...json({ categoryId: Number(categoryId), name, description, status, wholesalePrice: Number(wholesale), salePrice: Number(sale) }),
-  }), "تم حفظ التفاصيل");
+  const saveDetails = () => {
+    const bad = (!name.trim() && "أدخل اسم الموديل") || priceError("سعر الجملة", wholesale) || priceError("سعر البيع", sale);
+    if (bad) { setMsg(""); setError(bad); return; }
+    return run(() => api(`admin/products/${id}`, {
+      method: "PUT",
+      ...json({ categoryId: Number(categoryId), name, description, status, wholesalePrice: toNum(wholesale), salePrice: toNum(sale) }),
+    }), "تم حفظ التفاصيل");
+  };
 
   const addVariant = () => run(async () => {
     await api(`admin/products/${id}/variants`, {
       method: "POST",
-      ...json({ color: nv.color, size: nv.size, sku: nv.sku, initialQty: Number(nv.initialQty) || 0, lowStockThreshold: Number(nv.lowStockThreshold) || 2 }),
+      ...json({ color: nv.color, size: nv.size, sku: nv.sku, initialQty: toNum(nv.initialQty) ?? 0, lowStockThreshold: toNum(nv.lowStockThreshold) ?? 2 }),
     });
     setNv({ color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" });
   }, "تمت إضافة المتغير");
 
   const saveVariant = (vid: number) => run(async () => {
-    await api(`admin/variants/${vid}`, { method: "PUT", ...json({ color: ev.color, size: ev.size, sku: ev.sku, lowStockThreshold: Number(ev.lowStockThreshold) || 0 }) });
+    await api(`admin/variants/${vid}`, { method: "PUT", ...json({ color: ev.color, size: ev.size, sku: ev.sku, lowStockThreshold: toNum(ev.lowStockThreshold) ?? 0 }) });
     setEditId(null);
   }, "تم تحديث المتغير");
 
@@ -113,7 +118,12 @@ export default function ProductPage() {
     catch (e) { setError((e as Error).message); }
   }
 
-  if (!p) return error ? <div className="error" role="alert">{error}</div> : <div className="loading">جارٍ التحميل...</div>;
+  if (!p) return error ? (
+    <>
+      <Link href="/admin/products" className="back"><Icon name="back" size={16} />الموديلات</Link>
+      <div className="error" role="alert">{error}</div>
+    </>
+  ) : <div className="loading">جارٍ التحميل...</div>;
 
   const cover = p.images.find((im) => im.kind === "FRONT") ?? p.images[0];
   const totalStock = p.variants.reduce((s, v) => s + v.stockQty, 0);
@@ -136,8 +146,8 @@ export default function ProductPage() {
           <button className="btn btn-danger" onClick={remove}>حذف الموديل</button>
         </div>
       </div>
-      {error && <div className="error" role="alert">{error}</div>}
-      {msg && <div className="notice" role="status"><Icon name="check" size={18} />{msg}</div>}
+      {error && <div className="error flash" role="alert">{error}</div>}
+      {msg && <div className="notice flash" role="status"><Icon name="check" size={18} />{msg}</div>}
 
       <section className="card">
         <div className="card-head"><h2>التفاصيل</h2></div>

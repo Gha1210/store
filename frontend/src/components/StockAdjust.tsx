@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toNum } from "@/lib/format";
 import { api, json } from "@/lib/api";
 
 export default function StockAdjust(props: { variantId: number; onDone: () => void; onCancel: () => void }) {
@@ -11,8 +12,8 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    const delta = Number(amount);
-    if (!Number.isInteger(delta) || delta === 0) {
+    const delta = toNum(amount) ?? NaN;
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100000) {
       setError("أدخل رقماً صحيحاً غير الصفر");
       return;
     }

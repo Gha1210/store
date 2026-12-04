@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthService {
 
     // One generic message for every failure, so attackers can't tell which phone numbers exist.
-    private static final String BAD_LOGIN = "Invalid phone or password";
+    private static final String BAD_LOGIN = "رقم الهاتف أو كلمة السر غير صحيحة";
 
     private final UserRepository users;
     private final PasswordEncoder encoder;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { GOVERNORATES, Option, PaymentMethod, VariantOption, methodLabels } from "@/lib/types";
-import { money } from "@/lib/format";
+import { money, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
 import { ColorName, Price, SizeTag, Stock } from "@/components/Garment";
 
@@ -73,7 +73,7 @@ export default function OrderForm({ initialValues = emptyValues, initialLines = 
   const itemsTotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
   const pieces = lines.reduce((s, l) => s + l.qty, 0);
   const feeText = v.deliveryFee.trim();
-  const fee = feeText === "" ? 0 : Number(feeText);
+  const fee = toNum(feeText) ?? 0;
   const feeOk = Number.isFinite(fee) && fee >= 0 && fee < 1000;
 
   async function submit() {

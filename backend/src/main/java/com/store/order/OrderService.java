@@ -83,8 +83,8 @@ public class OrderService {
             .addValue("createdBy", createdBy, Types.BIGINT)
             .addValue("from", from, Types.DATE)
             .addValue("to", to, Types.DATE)
-            .addValue("q", qTrim.isEmpty() ? null : "%" + qTrim + "%", Types.VARCHAR)
-            .addValue("qPhone", qTrim.isEmpty() ? null : "%" + Phones.normalize(qTrim) + "%", Types.VARCHAR)
+            .addValue("q", com.store.common.Like.contains(qTrim), Types.VARCHAR)
+            .addValue("qPhone", com.store.common.Like.contains(Phones.normalize(qTrim)), Types.VARCHAR)
             .addValue("deletePending", deletePending, Types.BOOLEAN)
             .addValue("limit", safeSize)
             .addValue("offset", safePage * safeSize);
@@ -176,7 +176,7 @@ public class OrderService {
     public List<VariantOption> variantOptions(String q) {
         String qTrim = q == null ? "" : q.trim();
         var params = new MapSqlParameterSource()
-            .addValue("q", qTrim.isEmpty() ? null : "%" + qTrim + "%", Types.VARCHAR);
+            .addValue("q", com.store.common.Like.contains(qTrim), Types.VARCHAR);
         return jdbc.query("""
             SELECT v.id, v.product_id, p.name, v.color, v.size, v.stock_qty, p.sale_price, p.status,
                    (SELECT im.url FROM product_images im WHERE im.product_id = p.id
@@ -300,8 +300,9 @@ public class OrderService {
         for (Long vid : wanted.keySet()) {
             ProductVariant v = locked.get(vid);
             ProductRow p = products.get(v.getProductId());
-            if (!old.containsKey(vid) && p.deleted) throw bad("الموديل \"" + p.name + "\" محذوف ولا يمكن إضافته");
             int extra = wanted.get(vid) - (old.containsKey(vid) ? old.get(vid).qty : 0);
+            // a deleted model can stay on the order or be reduced, but no more of it can be taken
+            if (p.deleted && extra > 0) throw bad("الموديل \"" + p.name + "\" محذوف ولا يمكن زيادة كميته");
             if (extra > v.getStockQty()) short_.add(shortMessage(p.name, v, v.getStockQty()));
         }
         if (!short_.isEmpty()) throw conflict(String.join("، ", short_));
@@ -465,7 +466,7 @@ public class OrderService {
         var rows = jdbc.query("SELECT order_id, status FROM approval_requests WHERE id = :id FOR UPDATE",
             new MapSqlParameterSource("id", approvalId),
             (rs, n) -> new Object[]{rs.getObject("order_id"), rs.getString("status")});
-        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Approval request not found");
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "طلب الموافقة غير موجود");
         if (!"PENDING".equals(rows.get(0)[1])) throw conflict("تم البت في هذا الطلب مسبقاً");
         Long orderId = ((Number) rows.get(0)[0]).longValue();
 
@@ -607,14 +608,14 @@ public class OrderService {
     private OrderRow findOrder(Long id, boolean forUpdate) {
         OrderRow o = jdbc.query("SELECT * FROM orders WHERE id = :id AND deleted_at IS NULL" + (forUpdate ? " FOR UPDATE" : ""),
             new MapSqlParameterSource("id", id), rs -> rs.next() ? new OrderRow(rs) : null);
-        if (o == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        if (o == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "الطلب غير موجود");
         return o;
     }
 
     private OrderRow findOrderIncludingDeleted(Long id) {
         OrderRow o = jdbc.query("SELECT * FROM orders WHERE id = :id FOR UPDATE",
             new MapSqlParameterSource("id", id), rs -> rs.next() ? new OrderRow(rs) : null);
-        if (o == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        if (o == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "الطلب غير موجود");
         return o;
     }
 

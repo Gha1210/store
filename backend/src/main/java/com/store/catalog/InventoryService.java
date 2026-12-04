@@ -36,7 +36,7 @@ public class InventoryService {
             """;
         var params = new MapSqlParameterSource()
             .addValue("lowOnly", lowOnly, Types.BOOLEAN)
-            .addValue("q", q == null || q.isBlank() ? null : "%" + q.trim() + "%", Types.VARCHAR);
+            .addValue("q", com.store.common.Like.contains(q), Types.VARCHAR);
         return jdbc.query(sql, params, (rs, i) -> new InventoryRow(
             rs.getLong("variant_id"), rs.getLong("product_id"), rs.getString("product_name"), rs.getString("category_name"),
             rs.getString("color"), rs.getString("size"), rs.getString("sku"),
@@ -50,7 +50,7 @@ public class InventoryService {
     @Transactional
     public VariantDto adjust(Long variantId, StockAdjustRequest r, Long adminId) {
         if (r.reason() != StockReason.RESTOCK && r.reason() != StockReason.MANUAL_ADJUST) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only RESTOCK or MANUAL_ADJUST are allowed here");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "نوع الحركة غير مسموح هنا");
         }
         if (r.delta() == 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "الكمية يجب ألا تكون صفراً");
@@ -62,7 +62,7 @@ public class InventoryService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "التصحيح اليدوي يحتاج ملاحظة توضح السبب");
         }
         ProductVariant v = variants.findById(variantId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Variant not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "القطعة غير موجودة"));
         int newQty = v.getStockQty() + r.delta();
         if (newQty < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "لا يمكن أن ينزل المخزون تحت الصفر");
