@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
-import type { OrderDetail, OrderPage } from "@/lib/types";
+import type { OrderDetail, OrderMeta, OrderPage } from "@/lib/types";
 import AutoPrint from "../../AutoPrint";
 import OrderLabel from "../../OrderLabel";
 import "../../label.css";
@@ -33,6 +33,7 @@ export default async function PrintNewOrders() {
     ids.push(...p.items.map((s) => s.id));
     if (p.items.length < PAGE || ids.length >= p.total) break;
   }
+  const { storeWhatsapp } = await get<OrderMeta>("orders/meta");
   const orders = (await Promise.all(ids.map((id) => get<OrderDetail>(`orders/${id}`))))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
@@ -53,7 +54,7 @@ export default async function PrintNewOrders() {
         )}
       </div>
 
-      {orders.map((o) => <OrderLabel key={o.id} o={o} />)}
+      {orders.map((o) => <OrderLabel key={o.id} o={o} whatsapp={storeWhatsapp} />)}
     </div>
   );
 }

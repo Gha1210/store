@@ -70,6 +70,7 @@ public abstract class IntegrationTest {
             """);
         db.update("UPDATE app_settings SET value = '0.00' WHERE key = 'delivery_fee'");
         db.update("UPDATE app_settings SET value = '' WHERE key = 'cliq_alias'");
+        db.update("UPDATE app_settings SET value = '0777208145' WHERE key = 'store_whatsapp'");
         adminId = createUser("ADMIN", "Test Admin", ADMIN_PHONE);
         staffId = createUser("EMPLOYEE", "Test Staff", STAFF_PHONE);
         tokens.clear();

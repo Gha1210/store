@@ -4,6 +4,7 @@ import Sidebar from "@/components/Sidebar";
 import "./catalog.css";
 import "./orders.css";
 import "./dashboard.css";
+import "./staff.css";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();

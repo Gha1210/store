@@ -196,7 +196,7 @@ public class OrderService {
 
     public OrderMeta meta() {
         Map<String, String> settings = new HashMap<>();
-        jdbc.query("SELECT key, value FROM app_settings WHERE key IN ('delivery_fee', 'cliq_alias')",
+        jdbc.query("SELECT key, value FROM app_settings WHERE key IN ('delivery_fee', 'cliq_alias', 'store_whatsapp')",
             rs -> { settings.put(rs.getString(1), rs.getString(2)); });
         List<Option> campaigns = jdbc.query(
             "SELECT id, name, platform FROM ad_campaigns ORDER BY start_date DESC, id DESC LIMIT 100",
@@ -207,7 +207,7 @@ public class OrderService {
             WHERE role IN ('ADMIN', 'EMPLOYEE') AND deleted_at IS NULL ORDER BY role, full_name
             """, (rs, n) -> new Option(rs.getLong("id"), rs.getString("full_name")));
         return new OrderMeta(deliveryFee(settings.get("delivery_fee")), blankToNull(settings.get("cliq_alias")),
-            campaigns, staff);
+            blankToNull(settings.get("store_whatsapp")), campaigns, staff);
     }
 
     // =====================================================================

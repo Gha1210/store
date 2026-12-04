@@ -59,7 +59,7 @@ export type VariantOption = {
   salePrice: number; imageUrl: string | null; productStatus: ProductStatus;
 };
 export type Option = { id: number; name: string };
-export type OrderMeta = { deliveryFee: number; cliqAlias: string | null; campaigns: Option[]; staff: Option[] };
+export type OrderMeta = { deliveryFee: number; cliqAlias: string | null; storeWhatsapp: string | null; campaigns: Option[]; staff: Option[] };
 
 export const statusLabels: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "بانتظار الدفع", PREPARING: "قيد التجهيز", SHIPPED: "تم الشحن", DELIVERED: "تم التسليم",
@@ -93,3 +93,36 @@ export type DashboardData = {
   lowStock: { variantId: number; productId: number; productName: string; color: string; size: string; stockQty: number; threshold: number }[];
   lowStockTotal: number;
 };
+
+// ---------- Step 6: staff, campaigns, notes, settings ----------
+/** weekday follows Date.getDay(): 0 = Sunday ... 6 = Saturday. Times are "HH:mm" or "HH:mm:ss". */
+export type Shift = { weekday: number; startTime: string; endTime: string };
+export type DecisionStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type Leave = {
+  id: number; employeeId: number; employeeName: string; fromDate: string; toDate: string; days: number;
+  reason: string | null; status: DecisionStatus; decidedByName: string | null; decisionNote: string | null;
+  createdAt: string; decidedAt: string | null;
+};
+export type Employee = {
+  id: number; fullName: string; phone: string; status: "ACTIVE" | "BLOCKED"; hiredAt: string | null; notes: string | null;
+  createdAt: string; schedule: Shift[]; ordersCreated: number; currentLeave: Leave | null;
+};
+export type Platform = "FACEBOOK" | "INSTAGRAM";
+export type Campaign = {
+  id: number; platform: Platform; name: string; startDate: string; endDate: string | null; cost: number;
+  messagesCount: number; commentsCount: number; createdAt: string;
+  orders: number; delivered: number; deliveredMargin: number; costPerOrder: number | null;
+};
+export type Audience = "ALL" | "STAFF" | "CUSTOMERS";
+export type Note = { id: number; body: string; audience: Audience; showUntil: string | null; active: boolean; authorName: string; createdAt: string };
+export type StoreSettings = { deliveryFee: number; cliqAlias: string; storeWhatsapp: string };
+
+/** Saturday first, like the store's week. */
+export const WEEK: { day: number; label: string }[] = [
+  { day: 6, label: "السبت" }, { day: 0, label: "الأحد" }, { day: 1, label: "الاثنين" }, { day: 2, label: "الثلاثاء" },
+  { day: 3, label: "الأربعاء" }, { day: 4, label: "الخميس" }, { day: 5, label: "الجمعة" },
+];
+export const platformLabels: Record<Platform, string> = { FACEBOOK: "فيسبوك", INSTAGRAM: "إنستغرام" };
+export const audienceLabels: Record<Audience, string> = { ALL: "الكل", STAFF: "الموظفون", CUSTOMERS: "الزبائن" };
+export const decisionLabels: Record<DecisionStatus, string> = { PENDING: "بانتظار القرار", APPROVED: "موافق عليها", REJECTED: "مرفوضة" };
+export const decisionTone: Record<DecisionStatus, string> = { PENDING: "pill-amber", APPROVED: "pill-green", REJECTED: "pill-red" };

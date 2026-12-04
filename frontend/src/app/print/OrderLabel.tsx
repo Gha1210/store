@@ -2,12 +2,12 @@ import type { OrderDetail } from "@/lib/types";
 import { dateOnly, dateTime, money } from "@/lib/format";
 import { InstagramIcon, WhatsAppIcon } from "./BrandIcons";
 
-const STORE_WHATSAPP = "0777208145";
 /** public/brand/instagram-qr.svg encodes https://www.instagram.com/ayla.stor.jo/ — regenerate it if this changes. */
 const STORE_INSTAGRAM = "ayla.stor.jo";
 
 /** One 100x100 mm shipping label: who gets it, what to collect, what is inside. Sale price per item (for partial returns), never wholesale. */
-export default function OrderLabel({ o }: { o: OrderDetail }) {
+/** `whatsapp` is the store number from Settings; the label leaves the line out when it is empty. */
+export default function OrderLabel({ o, whatsapp }: { o: OrderDetail; whatsapp: string | null }) {
   const paid = o.paymentStatus === "PAID";
   const pieces = o.items.reduce((s, i) => s + i.qty, 0);
 
@@ -98,10 +98,12 @@ export default function OrderLabel({ o }: { o: OrderDetail }) {
             <strong>رأيكِ يهمّنا</strong>
             <span>لأي استفسار أو ملاحظة راسلينا على واتساب</span>
           </div>
-          <div className="lb-contact-no">
-            <WhatsAppIcon className="lb-wa-icon" />
-            <span dir="ltr">{STORE_WHATSAPP}</span>
-          </div>
+          {whatsapp && (
+            <div className="lb-contact-no">
+              <WhatsAppIcon className="lb-wa-icon" />
+              <span dir="ltr">{whatsapp}</span>
+            </div>
+          )}
         </div>
       </footer>
     </article>

@@ -37,3 +37,13 @@ export function priceError(label: string, text: string): string | null {
   if (Math.round(n * 100) !== n * 100 && Math.abs(Math.round(n * 100) - n * 100) > 1e-6) return `${label}: خانتان عشريتان على الأكثر`;
   return null;
 }
+
+/** "10:00:00" -> "10:00". */
+export const hhmm = (t: string) => t.slice(0, 5);
+
+/** A short day like "٥ آذار" for leave ranges and campaign dates (Amman calendar). */
+export const shortDate = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("ar-JO", { timeZone: "Asia/Amman", day: "numeric", month: "short" });
+
+/** "from – to", or just one day when they match. */
+export const dayRange = (from: string, to: string) => (from === to ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`);

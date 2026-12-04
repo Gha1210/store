@@ -45,7 +45,16 @@ public class ApiExceptionHandler {
         Map.entry("deliveryNotes", "ملاحظات التوصيل"), Map.entry("paymentMethod", "طريقة الدفع"),
         Map.entry("paymentStatus", "حالة الدفع"), Map.entry("status", "الحالة"), Map.entry("notes", "الملاحظات"),
         Map.entry("items", "القطع"), Map.entry("qty", "الكمية"), Map.entry("variantId", "القطعة"),
-        Map.entry("proofUrl", "صورة التحويل"));
+        Map.entry("proofUrl", "صورة التحويل"),
+        Map.entry("fullName", "الاسم"), Map.entry("hiredAt", "تاريخ التعيين"),
+        Map.entry("currentPassword", "كلمة السر الحالية"), Map.entry("newPassword", "كلمة السر الجديدة"),
+        Map.entry("shifts", "أيام الدوام"), Map.entry("weekday", "اليوم"), Map.entry("startTime", "بداية الدوام"),
+        Map.entry("endTime", "نهاية الدوام"), Map.entry("fromDate", "بداية الإجازة"), Map.entry("toDate", "نهاية الإجازة"),
+        Map.entry("approve", "القرار"), Map.entry("platform", "المنصة"), Map.entry("startDate", "تاريخ البداية"),
+        Map.entry("endDate", "تاريخ النهاية"), Map.entry("cost", "التكلفة"), Map.entry("messagesCount", "عدد الرسائل"),
+        Map.entry("commentsCount", "عدد التعليقات"), Map.entry("body", "نص الملاحظة"), Map.entry("audience", "لمن تظهر"),
+        Map.entry("showUntil", "تاريخ الإخفاء"), Map.entry("cliqAlias", "اسم كليك"),
+        Map.entry("storeWhatsapp", "واتساب المتجر"));
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, String>> invalid(MethodArgumentNotValidException e) {
@@ -59,11 +68,24 @@ public class ApiExceptionHandler {
             case "NotNull", "NotBlank", "NotEmpty" -> label + " مطلوب";
             case "Min", "DecimalMin" -> label + " أقل من المسموح";
             case "Max", "DecimalMax" -> label + " أكبر من المسموح";
-            case "Size" -> label + " أطول من المسموح";
+            case "Size" -> tooShort(fe) ? label + " أقصر من المسموح" + minHint(fe) : label + " أطول من المسموح";
             case "Digits" -> label + " رقم غير صالح (خانتان عشريتان على الأكثر)";
             default -> label + " غير صالح";
         };
         return body(HttpStatus.BAD_REQUEST, msg);
+    }
+
+    /** @Size arguments are [field, max, min]. */
+    private static boolean tooShort(org.springframework.validation.FieldError fe) {
+        Object v = fe.getRejectedValue();
+        int len = v instanceof CharSequence cs ? cs.length() : v instanceof java.util.Collection<?> c ? c.size() : -1;
+        Object[] a = fe.getArguments();
+        return len >= 0 && a != null && a.length >= 3 && a[2] instanceof Integer min && len < min;
+    }
+
+    private static String minHint(org.springframework.validation.FieldError fe) {
+        Object[] a = fe.getArguments();
+        return a != null && a.length >= 3 && a[2] instanceof Integer min && min > 1 ? " (" + min + " على الأقل)" : "";
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

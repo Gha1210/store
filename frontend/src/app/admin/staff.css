@@ -1,0 +1,47 @@
+/* ---------- Step 6: employees, approvals, notes ---------- */
+.form-grid.two { grid-template-columns: repeat(2, 1fr); }
+
+/* seven little day markers in the employees list, Saturday first */
+.week-dots { display: inline-flex; gap: 3px; direction: rtl; }
+.week-dots i {
+  font-style: normal; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; background: var(--sunken); color: var(--line-strong); border: 1px solid var(--line);
+}
+.week-dots i.on { background: var(--accent-wash); color: var(--accent-deep); border-color: #ecc9cd; }
+
+/* weekly schedule editor */
+.week-grid { display: grid; gap: 8px; }
+.week-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); min-height: 54px;
+}
+.week-row.on { background: var(--sunken); }
+.week-row .check { min-width: 110px; }
+.week-times { display: inline-flex; align-items: center; gap: 8px; }
+.week-times .input { width: 120px; margin: 0; }
+
+/* approvals */
+.decision-list { display: grid; gap: 10px; }
+.decision {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px;
+}
+.decision-main { flex: 1 1 280px; min-width: 0; }
+.decision-reason { margin: 6px 0 0; white-space: pre-wrap; }
+.decision-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.decision-note { width: 220px; margin: 0; min-height: 32px; padding-block: 4px; }
+
+/* public notes */
+.note-list { display: grid; }
+.note-item { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.note-item:last-child { border-bottom: 0; }
+.note-item.off { opacity: .55; }
+.note-body { margin: 0 0 10px; white-space: pre-wrap; font-size: var(--fs-md); }
+.note-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.note-meta .row-actions { margin-inline-start: auto; }
+
+@media (max-width: 900px) {
+  .form-grid.two { grid-template-columns: 1fr; }
+  .decision-actions { width: 100%; }
+  .decision-note { flex: 1 1 100%; width: auto; }
+}

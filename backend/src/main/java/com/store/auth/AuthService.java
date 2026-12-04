@@ -34,4 +34,17 @@ public class AuthService {
         }
         return new AuthController.LoginResponse(jwt.generate(user), user.getRole().name(), user.getFullName());
     }
+
+    public void changePassword(Long userId, String current, String next) {
+        User user = users.findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN));
+        if (!encoder.matches(current, user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "كلمة السر الحالية غير صحيحة");
+        }
+        if (current.equals(next)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "كلمة السر الجديدة مثل الحالية");
+        }
+        user.setPasswordHash(encoder.encode(next));
+        users.save(user);
+    }
 }

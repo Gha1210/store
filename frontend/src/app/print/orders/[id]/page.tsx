@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
-import type { OrderDetail } from "@/lib/types";
+import type { OrderDetail, OrderMeta } from "@/lib/types";
 import AutoPrint from "../../AutoPrint";
 import OrderLabel from "../../OrderLabel";
 import "../../label.css";
@@ -22,6 +22,11 @@ export default async function PrintOrderLabel({ params }: { params: Promise<{ id
   if (res.status === 404 || res.status === 400) notFound();
   if (!res.ok) throw new Error("تعذّر تحميل الطلب");
   const o = (await res.json()) as OrderDetail;
+  const metaRes = await fetch(`${BACKEND_URL}/api/admin/orders/meta`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const storeWhatsapp = metaRes.ok ? ((await metaRes.json()) as OrderMeta).storeWhatsapp : null;
 
   return (
     <div className="label-screen">
@@ -33,7 +38,7 @@ export default async function PrintOrderLabel({ params }: { params: Promise<{ id
         </p>
       </div>
 
-      <OrderLabel o={o} />
+      <OrderLabel o={o} whatsapp={storeWhatsapp} />
     </div>
   );
 }

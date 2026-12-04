@@ -21,6 +21,8 @@ public class AuthController {
 
     public record LoginRequest(@NotBlank String phone, @NotBlank String password) {}
     public record LoginResponse(String token, String role, String fullName) {}
+    public record PasswordChange(@NotBlank String currentPassword,
+                                 @NotBlank @jakarta.validation.constraints.Size(min = 8, max = 72) String newPassword) {}
 
     private final AuthService auth;
     private final UserRepository users;
@@ -40,5 +42,12 @@ public class AuthController {
         User u = users.findById(current.id())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         return Map.of("id", u.getId(), "fullName", u.getFullName(), "phone", u.getPhone(), "role", u.getRole().name());
+    }
+
+    /** Any logged-in user changes their own password; the current one is checked first. */
+    @PostMapping("/password")
+    public Map<String, Boolean> changePassword(@Valid @RequestBody PasswordChange req, @AuthenticationPrincipal AuthUser current) {
+        auth.changePassword(current.id(), req.currentPassword(), req.newPassword());
+        return Map.of("ok", true);
     }
 }

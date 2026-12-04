@@ -20,6 +20,8 @@ What is covered (`backend/src/test/java/com/store/`):
 - `order/OrderIT`: stock taken on create, overselling refused, two people racing for the last piece, edits move
   only the difference, prices snapshotted, lock after shipping, status flow, cancel/return/refuse/delete put
   stock back exactly once, CliQ payment flow, employee delete requests and admin approval, list filters.
+- `staff/StaffIT`, `ads/CampaignIT`, `notes/NoteIT`, `settings/SettingsIT`: employee accounts, blocking,
+  schedules, leave rules, campaign stats and delete rule, notes with a hide date, settings and password change.
 - `dashboard/DashboardIT`: the profit formula, profit on the delivery/return day, Amman midnight, ad cost spread
   over campaign days, open campaigns, top models, low stock, pipeline.
 

@@ -80,5 +80,6 @@ public final class OrderDtos {
     public record Option(Long id, String name) {}
 
     /** What the order screens need besides the orders themselves. */
-    public record OrderMeta(BigDecimal deliveryFee, String cliqAlias, List<Option> campaigns, List<Option> staff) {}
+    public record OrderMeta(BigDecimal deliveryFee, String cliqAlias, String storeWhatsapp, List<Option> campaigns,
+                            List<Option> staff) {}
 }
