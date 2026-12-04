@@ -1,12 +1,15 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import StockAdjust from "@/components/StockAdjust";
 import Movements from "@/components/Movements";
 import { uploadImage } from "@/lib/upload";
+import Icon from "@/components/Icon";
+import { ColorName, SizeTag, Stock } from "@/components/Garment";
 
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
@@ -110,19 +113,34 @@ export default function ProductPage() {
     catch (e) { setError((e as Error).message); }
   }
 
-  if (!p) return error ? <div className="error">{error}</div> : <div className="muted">جارٍ التحميل...</div>;
+  if (!p) return error ? <div className="error" role="alert">{error}</div> : <div className="loading">جارٍ التحميل...</div>;
+
+  const cover = p.images.find((im) => im.kind === "FRONT") ?? p.images[0];
+  const totalStock = p.variants.reduce((s, v) => s + v.stockQty, 0);
 
   return (
     <>
-      <div className="page-head">
-        <h1>{p.name}</h1>
-        <button className="btn btn-danger" onClick={remove}>حذف الموديل</button>
+      <div>
+        <Link href="/admin/products" className="back"><Icon name="back" size={16} />الموديلات</Link>
+        <div className="page-head">
+          <div className="product-cell">
+            {cover ? <img className="thumb thumb-lg" src={cover.url} alt="" /> : <div className="thumb-empty thumb-lg" />}
+            <div>
+              <h1>{p.name}</h1>
+              <div className="toolbar" style={{ marginTop: 6 }}>
+                <span className={p.status === "ACTIVE" ? "pill pill-green" : "pill pill-gray"}>{p.status === "ACTIVE" ? "ظاهر في المتجر" : "مخفي"}</span>
+                <span className="muted">{totalStock} قطعة في المخزون</span>
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-danger" onClick={remove}>حذف الموديل</button>
+        </div>
       </div>
-      {error && <div className="error">{error}</div>}
-      {msg && <div className="notice">{msg}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
+      {msg && <div className="notice" role="status"><Icon name="check" size={18} />{msg}</div>}
 
-      <div className="card">
-        <h3>التفاصيل</h3>
+      <section className="card">
+        <div className="card-head"><h2>التفاصيل</h2></div>
         <div className="form-grid">
           <label className="field wide">اسم الموديل<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="field">الفئة
@@ -130,107 +148,126 @@ export default function ProductPage() {
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-          <label className="field">سعر الجملة<input className="input" value={wholesale} onChange={(e) => setWholesale(e.target.value)} dir="ltr" /></label>
-          <label className="field">سعر البيع<input className="input" value={sale} onChange={(e) => setSale(e.target.value)} dir="ltr" /></label>
+          <label className="field">سعر الجملة (د.أ)<input className="input" value={wholesale} onChange={(e) => setWholesale(e.target.value)} inputMode="decimal" dir="ltr" /></label>
+          <label className="field">سعر البيع (د.أ)<input className="input" value={sale} onChange={(e) => setSale(e.target.value)} inputMode="decimal" dir="ltr" /></label>
           <label className="field">الحالة
             <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="ACTIVE">ظاهر</option><option value="HIDDEN">مخفي</option>
+              <option value="ACTIVE">ظاهر في المتجر</option><option value="HIDDEN">مخفي</option>
             </select>
           </label>
           <label className="field wide">الوصف<textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         </div>
-        <div style={{ marginTop: 14 }}><button className="btn btn-primary" onClick={saveDetails}>حفظ التفاصيل</button></div>
-      </div>
+        <div className="form-actions"><button className="btn btn-primary" onClick={saveDetails}>حفظ التفاصيل</button></div>
+      </section>
 
-      <div className="card">
-        <h3>الألوان والمقاسات والمخزون</h3>
-        <table className="table">
-          <thead><tr><th>اللون</th><th>المقاس</th><th>SKU</th><th>المخزون</th><th>حد التنبيه</th><th></th></tr></thead>
-          <tbody>
-            {p.variants.map((v) => (
-              <Fragment key={v.id}>
-                <tr>
-                  {editId === v.id ? (
-                    <>
-                      <td><input className="input" style={{ marginTop: 0 }} value={ev.color} onChange={(e) => setEv({ ...ev, color: e.target.value })} /></td>
-                      <td><input className="input" style={{ marginTop: 0 }} value={ev.size} onChange={(e) => setEv({ ...ev, size: e.target.value })} /></td>
-                      <td><input className="input" style={{ marginTop: 0 }} value={ev.sku} onChange={(e) => setEv({ ...ev, sku: e.target.value })} dir="ltr" /></td>
-                      <td>{v.stockQty}</td>
-                      <td><input className="input" style={{ marginTop: 0, width: 70 }} value={ev.lowStockThreshold} onChange={(e) => setEv({ ...ev, lowStockThreshold: e.target.value })} dir="ltr" /></td>
-                      <td className="row-actions">
-                        <button className="btn btn-small btn-primary" onClick={() => saveVariant(v.id)}>حفظ</button>
-                        <button className="btn btn-small" onClick={() => setEditId(null)}>إلغاء</button>
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td>{v.color}</td><td>{v.size}</td><td dir="ltr">{v.sku ?? ""}</td>
-                      <td><span className={v.stockQty === 0 ? "pill pill-red" : v.stockQty <= v.lowStockThreshold ? "pill pill-amber" : "pill pill-green"}>{v.stockQty}</span></td>
-                      <td>{v.lowStockThreshold}</td>
-                      <td className="row-actions">
-                        <button className="btn btn-small" onClick={() => { setAdjustId(adjustId === v.id ? null : v.id); setHistoryId(null); }}>تعديل المخزون</button>
-                        <button className="btn btn-small" onClick={() => { setHistoryId(historyId === v.id ? null : v.id); setAdjustId(null); }}>السجل</button>
-                        <button className="btn btn-small" onClick={() => { setEditId(v.id); setEv({ color: v.color, size: v.size, sku: v.sku ?? "", lowStockThreshold: String(v.lowStockThreshold) }); }}>تعديل</button>
-                      </td>
-                    </>
+      <section className="card">
+        <div className="card-head"><h2>الألوان والمقاسات</h2><span className="muted">{p.variants.length} متغير</span></div>
+        <div className="table-wrap">
+          <table className="table stack">
+            <thead><tr><th>اللون</th><th>المقاس</th><th>SKU</th><th>المخزون</th><th>حد التنبيه</th><th className="end">إجراءات</th></tr></thead>
+            <tbody>
+              {p.variants.map((v) => (
+                <Fragment key={v.id}>
+                  <tr className="row">
+                    {editId === v.id ? (
+                      <>
+                        <td className="full"><input className="input" style={{ marginTop: 0 }} aria-label="اللون" value={ev.color} onChange={(e) => setEv({ ...ev, color: e.target.value })} /></td>
+                        <td className="full"><input className="input" style={{ marginTop: 0 }} aria-label="المقاس" value={ev.size} onChange={(e) => setEv({ ...ev, size: e.target.value })} /></td>
+                        <td className="full"><input className="input" style={{ marginTop: 0 }} aria-label="SKU" value={ev.sku} onChange={(e) => setEv({ ...ev, sku: e.target.value })} dir="ltr" /></td>
+                        <td><Stock qty={v.stockQty} low={v.lowStockThreshold} /></td>
+                        <td data-label="حد التنبيه"><input className="input" style={{ marginTop: 0, width: 70 }} aria-label="حد التنبيه" value={ev.lowStockThreshold} onChange={(e) => setEv({ ...ev, lowStockThreshold: e.target.value })} dir="ltr" /></td>
+                        <td className="full">
+                          <div className="row-actions">
+                            <button className="btn btn-small btn-primary" onClick={() => saveVariant(v.id)}>حفظ</button>
+                            <button className="btn btn-small" onClick={() => setEditId(null)}>إلغاء</button>
+                          </div>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td><ColorName name={v.color} /></td>
+                        <td><SizeTag size={v.size} /></td>
+                        <td className="sku" data-label="SKU" dir="ltr">{v.sku ?? ""}</td>
+                        <td><Stock qty={v.stockQty} low={v.lowStockThreshold} /></td>
+                        <td className="num" data-label="حد التنبيه">{v.lowStockThreshold}</td>
+                        <td className="full">
+                          <div className="row-actions">
+                            <button className={adjustId === v.id ? "btn btn-small on" : "btn btn-small"} aria-expanded={adjustId === v.id}
+                                    onClick={() => { setAdjustId(adjustId === v.id ? null : v.id); setHistoryId(null); }}>تعديل المخزون</button>
+                            <button className={historyId === v.id ? "btn btn-small on" : "btn btn-small"} aria-expanded={historyId === v.id}
+                                    onClick={() => { setHistoryId(historyId === v.id ? null : v.id); setAdjustId(null); }}>السجل</button>
+                            <button className="btn btn-small" onClick={() => { setEditId(v.id); setEv({ color: v.color, size: v.size, sku: v.sku ?? "", lowStockThreshold: String(v.lowStockThreshold) }); }}>تعديل</button>
+                          </div>
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                  {(adjustId === v.id || historyId === v.id) && (
+                    <tr><td colSpan={6} className="expand-cell">
+                      {adjustId === v.id && <StockAdjust variantId={v.id} onCancel={() => setAdjustId(null)} onDone={() => { setAdjustId(null); load(); }} />}
+                      {historyId === v.id && <Movements variantId={v.id} />}
+                    </td></tr>
                   )}
-                </tr>
-                {(adjustId === v.id || historyId === v.id) && (
-                  <tr><td colSpan={6}>
-                    {adjustId === v.id && <StockAdjust variantId={v.id} onCancel={() => setAdjustId(null)} onDone={() => { setAdjustId(null); load(); }} />}
-                    {historyId === v.id && <Movements variantId={v.id} />}
-                  </td></tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-        <h3 style={{ marginTop: 18 }}>إضافة متغير</h3>
-        <div className="sub-row">
-          <label className="field">اللون<input className="input" value={nv.color} onChange={(e) => setNv({ ...nv, color: e.target.value })} /></label>
-          <label className="field">المقاس<input className="input" value={nv.size} onChange={(e) => setNv({ ...nv, size: e.target.value })} /></label>
-          <label className="field">SKU<input className="input" value={nv.sku} onChange={(e) => setNv({ ...nv, sku: e.target.value })} dir="ltr" /></label>
-          <label className="field">الكمية<input className="input" value={nv.initialQty} onChange={(e) => setNv({ ...nv, initialQty: e.target.value })} dir="ltr" /></label>
-          <label className="field">حد التنبيه<input className="input" value={nv.lowStockThreshold} onChange={(e) => setNv({ ...nv, lowStockThreshold: e.target.value })} dir="ltr" /></label>
-          <button className="btn btn-primary btn-small" onClick={addVariant}>إضافة</button>
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
+        <div className="add-box" style={{ marginTop: 18 }}>
+          <h3>إضافة لون أو مقاس</h3>
+          <div className="sub-row" style={{ marginBottom: 0 }}>
+            <label className="field">اللون<input className="input" value={nv.color} onChange={(e) => setNv({ ...nv, color: e.target.value })} /></label>
+            <label className="field">المقاس<input className="input" value={nv.size} onChange={(e) => setNv({ ...nv, size: e.target.value })} /></label>
+            <label className="field">SKU <span className="opt">(اختياري)</span><input className="input" value={nv.sku} onChange={(e) => setNv({ ...nv, sku: e.target.value })} dir="ltr" /></label>
+            <label className="field">الكمية<input className="input" value={nv.initialQty} onChange={(e) => setNv({ ...nv, initialQty: e.target.value })} inputMode="numeric" dir="ltr" /></label>
+            <label className="field">حد التنبيه<input className="input" value={nv.lowStockThreshold} onChange={(e) => setNv({ ...nv, lowStockThreshold: e.target.value })} inputMode="numeric" dir="ltr" /></label>
+            <button className="btn btn-primary" onClick={addVariant}>إضافة</button>
+          </div>
+        </div>
+      </section>
 
-      <div className="card">
-        <h3>الصور</h3>
-        {p.images.length === 0 && <div className="muted" style={{ marginBottom: 10 }}>لا توجد صور بعد</div>}
-        <table className="table">
-          <tbody>
+      <section className="card">
+        <div className="card-head"><h2>الصور</h2><span className="muted">{p.images.length} صورة</span></div>
+        {p.images.length === 0 ? (
+          <p className="section-note" style={{ margin: "0 0 16px" }}>لا توجد صور بعد. الصورة الأمامية تظهر في قائمة الموديلات.</p>
+        ) : (
+          <div className="image-grid">
             {p.images.map((im) => (
-              <tr key={im.id}>
-                <td style={{ width: 60 }}><img className="thumb" src={im.url} alt="" /></td>
-                <td>{kindLabels[im.kind]}{im.color ? ` · ${im.color}` : ""}</td>
-                <td dir="ltr" style={{ wordBreak: "break-all" }}>{im.url}</td>
-                <td><button className="btn btn-small btn-danger" onClick={() => run(() => api(`admin/images/${im.id}`, { method: "DELETE" }))}>حذف</button></td>
-              </tr>
+              <figure className="image-tile" key={im.id} style={{ margin: 0 }}>
+                <a href={im.url} target="_blank" rel="noreferrer"><img src={im.url} alt={`${kindLabels[im.kind]}${im.color ? ` ${im.color}` : ""}`} /></a>
+                <figcaption className="image-tile-foot">
+                  <span>{kindLabels[im.kind]}{im.color && <> <ColorName name={im.color} /></>}</span>
+                  <button className="btn btn-small btn-danger" onClick={() => run(() => api(`admin/images/${im.id}`, { method: "DELETE" }))}>حذف</button>
+                </figcaption>
+              </figure>
             ))}
-          </tbody>
-        </table>
-        <div className="img-row" style={{ marginTop: 14 }}>
-          <label className="field">النوع
-            <select className="input" value={ni.kind} onChange={(e) => setNi({ ...ni, kind: e.target.value as ImageKind })}>
-              {(Object.keys(kindLabels) as ImageKind[]).map((k) => <option key={k} value={k}>{kindLabels[k]}</option>)}
-            </select>
-          </label>
-          <label className="field">اللون (اختياري)<input className="input" value={ni.color} onChange={(e) => setNi({ ...ni, color: e.target.value })} /></label>
-          <label className="field">رابط الصورة<input className="input" value={ni.url} onChange={(e) => setNi({ ...ni, url: e.target.value })} dir="ltr" placeholder="https://..." /></label>
-          <button className="btn btn-small" onClick={addImage} disabled={!ni.url.trim()}>إضافة الرابط</button>
+          </div>
+        )}
+        <div className="add-box">
+          <h3>إضافة صور</h3>
+          <div className="form-grid" style={{ marginBottom: 14 }}>
+            <label className="field">النوع
+              <select className="input" value={ni.kind} onChange={(e) => setNi({ ...ni, kind: e.target.value as ImageKind })}>
+                {(Object.keys(kindLabels) as ImageKind[]).map((k) => <option key={k} value={k}>{kindLabels[k]}</option>)}
+              </select>
+            </label>
+            <label className="field">اللون <span className="opt">(اختياري)</span><input className="input" value={ni.color} onChange={(e) => setNi({ ...ni, color: e.target.value })} /></label>
+          </div>
+          <div className="toolbar">
+            {/* accept="image/*" lets a phone offer both the camera and the gallery */}
+            <label className={`btn btn-primary file-btn${uploading ? " disabled" : ""}`}>
+              <Icon name="upload" size={18} />
+              {uploading ? `جارٍ رفع ${uploading}...` : "رفع صور من الجهاز"}
+              <input type="file" accept="image/*" multiple hidden disabled={uploading > 0}
+                onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+            <span className="muted">أو</span>
+            <input className="input" style={{ flex: "1 1 220px", marginTop: 0 }} aria-label="رابط الصورة" value={ni.url}
+                   onChange={(e) => setNi({ ...ni, url: e.target.value })} dir="ltr" placeholder="https://..." />
+            <button className="btn" onClick={addImage} disabled={!ni.url.trim()}>إضافة الرابط</button>
+          </div>
         </div>
-        <div className="toolbar">
-          {/* accept="image/*" lets a phone offer both the camera and the gallery */}
-          <label className={`btn btn-small btn-primary file-btn${uploading ? " disabled" : ""}`}>
-            {uploading ? `جارٍ رفع ${uploading} ...` : "+ صور من الجهاز"}
-            <input type="file" accept="image/*" multiple hidden disabled={uploading > 0}
-              onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-          </label>
-          <span className="muted">تُضاف بالنوع واللون المختارين أعلاه</span>
-        </div>
-      </div>
+      </section>
     </>
   );
 }

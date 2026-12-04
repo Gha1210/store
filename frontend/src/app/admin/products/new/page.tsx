@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
+import Icon from "@/components/Icon";
 
 type VRow = { color: string; size: string; sku: string; initialQty: string; lowStockThreshold: string };
 // key: stable React key; uploading: file picked from the device and still being sent
@@ -82,12 +84,21 @@ export default function NewProductPage() {
 
   return (
     <>
-      <div className="page-head"><h1>موديل جديد</h1></div>
-      <div className="card">
-        <h3>التفاصيل</h3>
+      <div>
+        <Link href="/admin/products" className="back"><Icon name="back" size={16} />الموديلات</Link>
+        <div className="page-head">
+          <div>
+            <h1>موديل جديد</h1>
+            <div className="muted">أدخل التفاصيل، ثم الألوان والمقاسات والكمية المتوفرة من كل منها.</div>
+          </div>
+        </div>
+      </div>
+
+      <section className="card">
+        <div className="card-head"><h2>التفاصيل</h2></div>
         <div className="form-grid">
           <label className="field wide">اسم الموديل
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: جاكيت جلد قصير" />
           </label>
           <label className="field">الفئة
             <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -95,39 +106,43 @@ export default function NewProductPage() {
             </select>
           </label>
           <label className="field">سعر الجملة (د.أ)
-            <input className="input" value={wholesale} onChange={(e) => setWholesale(e.target.value)} inputMode="decimal" dir="ltr" />
+            <input className="input" value={wholesale} onChange={(e) => setWholesale(e.target.value)} inputMode="decimal" dir="ltr" placeholder="0.00" />
           </label>
           <label className="field">سعر البيع (د.أ)
-            <input className="input" value={sale} onChange={(e) => setSale(e.target.value)} inputMode="decimal" dir="ltr" />
+            <input className="input" value={sale} onChange={(e) => setSale(e.target.value)} inputMode="decimal" dir="ltr" placeholder="0.00" />
           </label>
           <label className="field">الحالة
             <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="ACTIVE">ظاهر</option><option value="HIDDEN">مخفي</option>
+              <option value="ACTIVE">ظاهر في المتجر</option><option value="HIDDEN">مخفي</option>
             </select>
           </label>
-          <label className="field wide">الوصف (اختياري)
+          <label className="field wide">الوصف <span className="opt">(اختياري)</span>
             <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
         </div>
-      </div>
+      </section>
 
-      <div className="card">
-        <h3>الألوان والمقاسات والمخزون</h3>
+      <section className="card">
+        <div className="card-head"><h2>الألوان والمقاسات</h2></div>
+        <p className="section-note">سطر لكل لون ومقاس، مثلاً أسود M.</p>
         {variants.map((v, i) => (
           <div className="sub-row" key={i}>
             <label className="field">اللون<input className="input" value={v.color} onChange={(e) => setV(i, { color: e.target.value })} /></label>
             <label className="field">المقاس<input className="input" value={v.size} onChange={(e) => setV(i, { size: e.target.value })} /></label>
-            <label className="field">SKU (اختياري)<input className="input" value={v.sku} onChange={(e) => setV(i, { sku: e.target.value })} dir="ltr" /></label>
+            <label className="field">SKU <span className="opt">(اختياري)</span><input className="input" value={v.sku} onChange={(e) => setV(i, { sku: e.target.value })} dir="ltr" /></label>
             <label className="field">الكمية<input className="input" value={v.initialQty} onChange={(e) => setV(i, { initialQty: e.target.value })} inputMode="numeric" dir="ltr" /></label>
             <label className="field">حد التنبيه<input className="input" value={v.lowStockThreshold} onChange={(e) => setV(i, { lowStockThreshold: e.target.value })} inputMode="numeric" dir="ltr" /></label>
-            <button className="btn btn-small btn-danger" onClick={() => setVariants((vs) => vs.filter((_, k) => k !== i))}>حذف</button>
+            <button className="btn btn-danger" onClick={() => setVariants((vs) => vs.filter((_, k) => k !== i))}>حذف</button>
           </div>
         ))}
-        <button className="btn btn-small" onClick={() => setVariants((vs) => [...vs, { color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" }])}>+ متغير</button>
-      </div>
+        <button className="btn" onClick={() => setVariants((vs) => [...vs, { color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" }])}>
+          <Icon name="plus" size={18} />سطر جديد
+        </button>
+      </section>
 
-      <div className="card">
-        <h3>الصور</h3>
+      <section className="card">
+        <div className="card-head"><h2>الصور</h2></div>
+        <p className="section-note">أول صورة تصبح الأمامية والثانية الخلفية، ويمكنك تغيير ذلك لكل صورة.</p>
         {imgs.map((x) => (
           <div className="img-row img-row-file" key={x.key}>
             <div className="thumb-box">
@@ -138,24 +153,24 @@ export default function NewProductPage() {
                 {(Object.keys(kindLabels) as ImageKind[]).map((k) => <option key={k} value={k}>{kindLabels[k]}</option>)}
               </select>
             </label>
-            <label className="field">اللون (اختياري)<input className="input" value={x.color} onChange={(e) => setI(x.key, { color: e.target.value })} /></label>
+            <label className="field">اللون <span className="opt">(اختياري)</span><input className="input" value={x.color} onChange={(e) => setI(x.key, { color: e.target.value })} /></label>
             {x.uploading ? <div className="muted">جارٍ رفع الصورة...</div> : (
               <label className="field">رابط الصورة<input className="input" value={x.url} onChange={(e) => setI(x.key, { url: e.target.value })} dir="ltr" placeholder="https://..." /></label>
             )}
-            <button className="btn btn-small btn-danger" onClick={() => setImgs((xs) => xs.filter((v) => v.key !== x.key))}>حذف</button>
+            <button className="btn btn-danger" onClick={() => setImgs((xs) => xs.filter((v) => v.key !== x.key))}>حذف</button>
           </div>
         ))}
         <div className="toolbar">
           {/* accept="image/*" lets a phone offer both the camera and the gallery */}
-          <label className="btn btn-small btn-primary file-btn">
-            + صور من الجهاز
+          <label className="btn btn-primary file-btn">
+            <Icon name="upload" size={18} />رفع صور من الجهاز
             <input type="file" accept="image/*" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
           </label>
-          <button className="btn btn-small" onClick={() => setImgs((xs) => [...xs, { key: nextKey++, kind: xs.length ? "EXTRA" : "FRONT", color: "", url: "" }])}>+ رابط صورة</button>
+          <button className="btn" onClick={() => setImgs((xs) => [...xs, { key: nextKey++, kind: xs.length ? "EXTRA" : "FRONT", color: "", url: "" }])}>إضافة برابط</button>
         </div>
-      </div>
+      </section>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error" role="alert">{error}</div>}
       <div className="toolbar">
         <button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "جارٍ الحفظ..." : "حفظ الموديل"}</button>
         <button className="btn" onClick={() => router.push("/admin/products")}>إلغاء</button>

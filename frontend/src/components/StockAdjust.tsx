@@ -30,7 +30,7 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
 
   return (
     <div className="panel">
-      <div className="toolbar">
+      <div className="toolbar" style={{ alignItems: "flex-end" }}>
         <label className="field">النوع
           <select className="input" value={reason} onChange={(e) => setReason(e.target.value as "RESTOCK" | "MANUAL_ADJUST")}>
             <option value="RESTOCK">إضافة مخزون جديد (+)</option>
@@ -41,11 +41,11 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
           <input className="input" style={{ minWidth: 90, width: 90 }} value={amount} inputMode="numeric"
                  onChange={(e) => setAmount(e.target.value)} placeholder={reason === "RESTOCK" ? "10" : "-2"} dir="ltr" />
         </label>
-        <label className="field">ملاحظة {reason === "MANUAL_ADJUST" ? "(مطلوبة)" : "(اختياري)"}
+        <label className="field">ملاحظة <span className="opt">{reason === "MANUAL_ADJUST" ? "(مطلوبة)" : "(اختياري)"}</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} style={{ minWidth: 240 }} />
         </label>
-        <button className="btn btn-primary btn-small" disabled={busy} onClick={submit}>حفظ</button>
-        <button className="btn btn-small" onClick={props.onCancel}>إلغاء</button>
+        <button className="btn btn-primary" disabled={busy} onClick={submit}>حفظ التعديل</button>
+        <button className="btn" onClick={props.onCancel}>إلغاء</button>
       </div>
       {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
     </div>

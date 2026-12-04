@@ -18,7 +18,10 @@ export default async function Section({ params }: { params: Promise<{ section: s
   return (
     <>
       <div className="page-head"><h1>{title}</h1></div>
-      <div className="card"><p className="muted">هذه الصفحة قيد البناء، وستُربط بالخادم في خطوة لاحقة.</p></div>
+      <div className="card empty">
+        <h2>هذه الصفحة لم تُبنَ بعد</h2>
+        <p className="muted">ستعمل بعد ربطها بالخادم في خطوة قادمة.</p>
+      </div>
     </>
   );
 }

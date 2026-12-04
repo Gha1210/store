@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import type { InventoryRow } from "@/lib/types";
 import StockAdjust from "@/components/StockAdjust";
 import Movements from "@/components/Movements";
+import Icon from "@/components/Icon";
+import { ColorName, SizeTag, Stock } from "@/components/Garment";
 
 export default function InventoryPage() {
   const [rows, setRows] = useState<InventoryRow[] | null>(null);
@@ -31,45 +33,76 @@ export default function InventoryPage() {
     return () => clearTimeout(t);
   }, [load]);
 
+  const total = rows?.reduce((s, r) => s + r.stockQty, 0) ?? 0;
+  const out = rows?.filter((r) => r.stockQty === 0).length ?? 0;
+
   return (
     <>
-      <div className="page-head"><h1>الجرد</h1></div>
-      <div className="card toolbar">
-        <input className="input" placeholder="بحث باسم الموديل" value={q} onChange={(e) => setQ(e.target.value)} />
-        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 14 }}>
+      <div className="page-head">
+        <div>
+          <h1>الجرد</h1>
+          {rows && <div className="muted">{total} قطعة في {rows.length} متغير{out ? `، منها ${out} نفدت` : ""}</div>}
+        </div>
+      </div>
+
+      <div className="filters">
+        <label className="search">
+          <Icon name="search" size={18} />
+          <input className="input" placeholder="ابحث باسم الموديل" aria-label="ابحث باسم الموديل"
+                 value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <label className="check">
           <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          المنخفض فقط
+          المنخفض والنافد فقط
         </label>
       </div>
-      {error && <div className="error">{error}</div>}
-      <div className="card">
-        {!rows ? <div className="muted">جارٍ التحميل...</div> : rows.length === 0 ? (
-          <div className="muted">لا توجد نتائج.</div>
+
+      {error && <div className="error" role="alert">{error}</div>}
+
+      <div className="card card-flush">
+        {!rows ? <div className="loading">جارٍ التحميل...</div> : rows.length === 0 ? (
+          <div className="empty">
+            <h2>{lowOnly ? "لا يوجد مخزون منخفض" : "لا توجد نتائج"}</h2>
+            <p className="muted">{lowOnly ? "كل المتغيرات فوق حد التنبيه." : "جرّب اسماً آخر."}</p>
+          </div>
         ) : (
-          <table className="table">
-            <thead><tr><th>الموديل</th><th>الفئة</th><th>اللون</th><th>المقاس</th><th>المتبقي</th><th></th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <Fragment key={r.variantId}>
-                  <tr>
-                    <td><Link className="link" href={`/admin/products/${r.productId}`}>{r.productName}</Link></td>
-                    <td>{r.categoryName}</td><td>{r.color}</td><td>{r.size}</td>
-                    <td><span className={r.stockQty === 0 ? "pill pill-red" : r.stockQty <= r.lowStockThreshold ? "pill pill-amber" : "pill pill-green"}>{r.stockQty}</span></td>
-                    <td className="row-actions">
-                      <button className="btn btn-small" onClick={() => { setAdjustId(adjustId === r.variantId ? null : r.variantId); setHistoryId(null); }}>تعديل المخزون</button>
-                      <button className="btn btn-small" onClick={() => { setHistoryId(historyId === r.variantId ? null : r.variantId); setAdjustId(null); }}>السجل</button>
-                    </td>
-                  </tr>
-                  {(adjustId === r.variantId || historyId === r.variantId) && (
-                    <tr><td colSpan={6}>
-                      {adjustId === r.variantId && <StockAdjust variantId={r.variantId} onCancel={() => setAdjustId(null)} onDone={() => { setAdjustId(null); load(); }} />}
-                      {historyId === r.variantId && <Movements variantId={r.variantId} />}
-                    </td></tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table stack">
+              <thead><tr><th>الموديل</th><th>اللون</th><th>المقاس</th><th>المتبقي</th><th className="end">إجراءات</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <Fragment key={r.variantId}>
+                    <tr className="row">
+                      <td className="full">
+                        <Link className="product-cell" href={`/admin/products/${r.productId}`}>
+                          <span><div className="name">{r.productName}</div><div className="sub">{r.categoryName}</div></span>
+                        </Link>
+                      </td>
+                      <td><ColorName name={r.color} /></td>
+                      <td><SizeTag size={r.size} /></td>
+                      <td className="push"><Stock qty={r.stockQty} low={r.lowStockThreshold} /></td>
+                      <td className="full">
+                        <div className="row-actions">
+                          <button className={adjustId === r.variantId ? "btn btn-small on" : "btn btn-small"}
+                                  aria-expanded={adjustId === r.variantId}
+                                  onClick={() => { setAdjustId(adjustId === r.variantId ? null : r.variantId); setHistoryId(null); }}>تعديل المخزون</button>
+                          <button className={historyId === r.variantId ? "btn btn-small on" : "btn btn-small"}
+                                  aria-expanded={historyId === r.variantId}
+                                  onClick={() => { setHistoryId(historyId === r.variantId ? null : r.variantId); setAdjustId(null); }}>السجل</button>
+                        </div>
+                      </td>
+                    </tr>
+                    {(adjustId === r.variantId || historyId === r.variantId) && (
+                      <tr><td colSpan={5} className="expand-cell">
+                        {adjustId === r.variantId && <StockAdjust variantId={r.variantId} onCancel={() => setAdjustId(null)} onDone={() => { setAdjustId(null); load(); }} />}
+                        {historyId === r.variantId && <Movements variantId={r.variantId} />}
+                      </td></tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </>

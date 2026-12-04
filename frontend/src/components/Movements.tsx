@@ -13,8 +13,8 @@ export default function Movements({ variantId }: { variantId: number }) {
   }, [variantId]);
 
   if (error) return <div className="error">{error}</div>;
-  if (!rows) return <div className="muted">جارٍ التحميل...</div>;
-  if (rows.length === 0) return <div className="muted">لا توجد حركات بعد</div>;
+  if (!rows) return <div className="loading">جارٍ التحميل...</div>;
+  if (rows.length === 0) return <div className="muted">لا توجد حركات على هذا المتغير بعد.</div>;
   return (
     <div className="panel">
       <table className="table">
