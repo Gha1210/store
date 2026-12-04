@@ -1,9 +1,10 @@
 /* Orders: list, form picker, status steps, totals. Built on the tokens in globals.css. */
-.pill-teal { background: var(--teal-wash); color: var(--teal-deep); }
-.pill-plum { background: #f1e8f2; color: var(--aubergine-2); }
+.pill-accent { background: var(--accent-wash); color: var(--accent-deep); }
+.pill-blue { background: #e8eef5; color: #2f4a6b; }
+.pill-plum { background: #f6e6e8; color: var(--wine-2); }
 
 .order-no { white-space: nowrap; font-weight: 800; color: var(--ink); direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
-a.order-no:hover { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+a.order-no:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .order-title { direction: ltr; unicode-bidi: isolate; text-align: right; font-variant-numeric: tabular-nums; }
 .name { font-weight: 700; }
 .sub { font-size: var(--fs-xs); }
@@ -45,10 +46,10 @@ a.order-no:hover { color: var(--teal); text-decoration: underline; text-underlin
 .steps .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line-strong);
   font-size: var(--fs-xs); font-weight: 800; background: var(--surface); }
 .steps .done { color: var(--ink); }
-.steps .done .dot { background: var(--teal); border-color: var(--teal); color: #fff; }
-.steps .done + li::before { background: var(--teal); }
+.steps .done .dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps .done + li::before { background: var(--accent); }
 .steps .current { color: var(--ink); font-weight: 800; }
-.steps .current .dot { border-color: var(--teal); color: var(--teal); box-shadow: 0 0 0 4px var(--teal-wash); }
+.steps .current .dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-wash); }
 .steps .stopped { color: var(--red); font-weight: 800; }
 .steps .stopped .dot { border-color: var(--red); background: var(--red-wash); color: var(--red); }
 

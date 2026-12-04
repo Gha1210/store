@@ -15,7 +15,7 @@ body:has(.label-screen) { background: #e9e6ea; }
 .lb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 3mm; border-bottom: 0.6mm solid #000; padding-bottom: 2mm; }
 .lb-no { font-size: 17pt; font-weight: 800; direction: ltr; unicode-bidi: isolate; line-height: 1.1; letter-spacing: .02em; }
 .lb-small { font-size: 8pt; font-weight: 600; }
-.lb-brand { font-size: 11pt; font-weight: 800; text-align: left; }
+.lb-logo { height: 16mm; width: auto; flex: none; }
 
 .lb-label { font-size: 8pt; font-weight: 700; text-decoration: underline; text-underline-offset: 1mm; }
 .lb-name { font-size: 15pt; font-weight: 800; line-height: 1.2; }

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Icon from "@/components/Icon";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,13 +37,8 @@ export default function LoginPage() {
   return (
     <div className="login">
       <aside className="login-side">
-        <div className="brand">
-          <span className="brand-mark"><Icon name="hanger" size={20} /></span>
-          <span>
-            <div className="brand-name">متجري</div>
-            <div className="brand-sub">لوحة الإدارة</div>
-          </span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- static logo */}
+        <img className="login-logo" src="/brand/ayla-lockup-ivory.png" alt="AYLA" />
         <div className="login-pitch">
           <p>الطلبات والموديلات والجرد في مكان واحد.</p>
           <p>لفريق المتجر فقط.</p>

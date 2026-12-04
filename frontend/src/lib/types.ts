@@ -71,7 +71,7 @@ export const statusActions: Record<OrderStatus, string> = {
   CANCELLED: "إلغاء الطلب", RETURNED: "إرجاع", REFUSED: "رُفض عند المعاينة",
 };
 export const statusTone: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "pill-amber", PREPARING: "pill-plum", SHIPPED: "pill-teal", DELIVERED: "pill-green",
+  PENDING_PAYMENT: "pill-amber", PREPARING: "pill-plum", SHIPPED: "pill-blue", DELIVERED: "pill-green",
   CANCELLED: "pill-gray", RETURNED: "pill-red", REFUSED: "pill-red",
 };
 export const paymentLabels: Record<PaymentStatus, string> = { UNPAID: "غير مدفوع", AWAITING_TRANSFER: "بانتظار التحويل", PAID: "مدفوع" };

@@ -272,7 +272,7 @@ export default function OrderPage() {
               : <span className="muted">مقفل بعد الشحن</span>}
           </div>
           <dl className="facts">
-            <div><dt>الاسم</dt><dd>{o.customerName}{o.customerId && <span className="pill pill-teal" style={{ marginInlineStart: 6 }}>لها حساب</span>}</dd></div>
+            <div><dt>الاسم</dt><dd>{o.customerName}{o.customerId && <span className="pill pill-accent" style={{ marginInlineStart: 6 }}>لها حساب</span>}</dd></div>
             <div><dt>الهاتف</dt><dd>
               <a className="link" href={`tel:${o.phone}`} dir="ltr">{o.phone}</a>
               {" · "}

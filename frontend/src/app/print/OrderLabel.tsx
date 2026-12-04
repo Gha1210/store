@@ -13,7 +13,8 @@ export default function OrderLabel({ o }: { o: OrderDetail }) {
           <div className="lb-no">{o.orderNo}</div>
           <div className="lb-small">{dateTime(o.createdAt)}</div>
         </div>
-        <div className="lb-brand">متجري</div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- black logo for the thermal printer */}
+        <img className="lb-logo" src="/brand/ayla-lockup-black.png" alt="AYLA Store" />
       </header>
 
       <section>

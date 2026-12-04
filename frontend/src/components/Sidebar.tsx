@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
+import Brand from "@/components/Brand";
 
 type Item = { href: string; label: string; icon: IconName };
 const groups: { title?: string; items: Item[] }[] = [
@@ -43,12 +44,8 @@ export default function Sidebar({ name }: { name: string }) {
 
   return (
     <aside className="sidebar">
-      <Link href="/admin" className="brand">
-        <span className="brand-mark"><Icon name="hanger" size={20} /></span>
-        <span>
-          <div className="brand-name">متجري</div>
-          <div className="brand-sub">لوحة الإدارة</div>
-        </span>
+      <Link href="/admin" className="brand" aria-label="AYLA Store — لوحة التحكم">
+        <Brand />
       </Link>
       <nav ref={navRef} className="nav-list" aria-label="القائمة الرئيسية">
         {groups.map((g, gi) => (
