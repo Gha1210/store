@@ -125,7 +125,14 @@ export default function OrderPage() {
             <span className="muted">{dateTime(o.createdAt)} · {o.createdByName ?? sourceLabels[o.source]}</span>
           </div>
         </div>
-        {!editing && <button className="btn btn-danger" onClick={remove} disabled={busy}>حذف الطلب</button>}
+        {!editing && (
+          <div className="toolbar">
+            <a className="btn btn-primary" href={`/print/orders/${o.id}`} target="_blank" rel="noreferrer">
+              <Icon name="printer" size={18} />طباعة الملصق
+            </a>
+            <button className="btn btn-danger" onClick={remove} disabled={busy}>حذف الطلب</button>
+          </div>
+        )}
       </div>
     </div>
   );

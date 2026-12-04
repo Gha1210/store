@@ -1,0 +1,45 @@
+/* 4x6 in (100 x 150 mm) thermal shipping label. Pure black on white: thermal heads can't print grey cleanly. */
+@page { size: 100mm 150mm; margin: 0; }
+
+body:has(.label-screen) { background: #e9e6ea; }
+.label-screen { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px 48px; }
+.label-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; max-width: 520px; text-align: center; }
+.label-toolbar .muted { flex: 1 0 100%; }
+
+.label {
+  width: 100mm; min-height: 150mm; padding: 4mm; background: #fff; color: #000;
+  display: flex; flex-direction: column; gap: 3mm; box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+  font-size: 10pt; line-height: 1.35;
+}
+.label * { color: #000; }
+.lb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 3mm; border-bottom: 0.6mm solid #000; padding-bottom: 2mm; }
+.lb-no { font-size: 17pt; font-weight: 800; direction: ltr; unicode-bidi: isolate; line-height: 1.1; letter-spacing: .02em; }
+.lb-small { font-size: 8pt; font-weight: 600; }
+.lb-brand { font-size: 11pt; font-weight: 800; text-align: left; }
+
+.lb-label { font-size: 8pt; font-weight: 700; text-decoration: underline; text-underline-offset: 1mm; }
+.lb-name { font-size: 15pt; font-weight: 800; line-height: 1.2; }
+.lb-phone { font-size: 18pt; font-weight: 800; direction: ltr; unicode-bidi: isolate; text-align: right; letter-spacing: .04em; line-height: 1.2; }
+.lb-gov { display: inline-block; border: 0.5mm solid #000; border-radius: 1mm; padding: 0 2mm; font-size: 12pt; font-weight: 800; margin-inline-end: 2mm; }
+.lb-address { font-size: 11pt; font-weight: 600; }
+
+.lb-cod { border: 1mm solid #000; border-radius: 2mm; padding: 2mm 3mm; text-align: center; break-inside: avoid; }
+.lb-cod-amount { font-size: 24pt; font-weight: 800; line-height: 1.15; }
+.lb-cod-amount small { font-size: 12pt; }
+.lb-cod-title { font-size: 10pt; font-weight: 800; }
+.lb-refuse { font-size: 8.5pt; font-weight: 700; margin-top: 1mm; border-top: 0.3mm dashed #000; padding-top: 1mm; }
+
+.lb-items { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.lb-items td { padding: 0.8mm 0; border-bottom: 0.3mm solid #000; vertical-align: top; }
+.lb-items td.q { width: 9mm; font-weight: 800; font-size: 11pt; }
+.lb-items .v { font-weight: 600; font-size: 8.5pt; }
+.lb-notes { border: 0.4mm dashed #000; padding: 1.5mm 2mm; font-size: 9.5pt; font-weight: 600; white-space: pre-wrap; }
+.lb-foot { margin-top: auto; border-top: 0.6mm solid #000; padding-top: 1.5mm; font-size: 8pt; font-weight: 700; text-align: center; }
+
+@media print {
+  html, body { background: #fff !important; margin: 0; }
+  .label-screen { padding: 0; gap: 0; display: block; }
+  .label-toolbar { display: none !important; }
+  .label { box-shadow: none; width: 100mm; min-height: 150mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
