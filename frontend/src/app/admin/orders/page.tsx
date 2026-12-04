@@ -64,7 +64,13 @@ export default function OrdersPage() {
           <h1>الطلبات</h1>
           {data && <div className="muted">{data.total} طلب{filtered ? " مطابق للبحث" : ""}</div>}
         </div>
-        <Link href="/admin/orders/new" className="btn btn-primary"><Icon name="plus" size={18} />طلب جديد</Link>
+        <div className="toolbar">
+          <a href="/print/orders/batch" target="_blank" rel="noreferrer" className="btn"
+             title="ملصق لكل طلب «قيد التجهيز»، كل ملصق في صفحة">
+            <Icon name="printer" size={18} />طباعة الطلبات الجديدة
+          </a>
+          <Link href="/admin/orders/new" className="btn btn-primary"><Icon name="plus" size={18} />طلب جديد</Link>
+        </div>
       </div>
 
       <div className="filters">

@@ -1,6 +1,7 @@
 package com.store.order;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,6 +27,8 @@ public final class OrderDtos {
                                @NotBlank @Size(max = 40) String governorate,
                                @NotBlank @Size(max = 500) String address,
                                LocalDate deliveryDate,
+                               /** What the customer pays for delivery; null = the default from settings. */
+                               @DecimalMin("0.00") @DecimalMax("999.99") BigDecimal deliveryFee,
                                @NotNull PaymentMethod paymentMethod,
                                Long adCampaignId,
                                @Size(max = 1000) String notes,

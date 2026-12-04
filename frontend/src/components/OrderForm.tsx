@@ -14,20 +14,21 @@ export type Line = {
 };
 export type OrderValues = {
   customerName: string; phone: string; governorate: string; address: string; deliveryDate: string;
-  paymentMethod: PaymentMethod; adCampaignId: string; notes: string;
+  paymentMethod: PaymentMethod; adCampaignId: string; notes: string; deliveryFee: string;
 };
-export type OrderBody = Omit<OrderValues, "adCampaignId" | "deliveryDate"> & {
-  deliveryDate: string | null; adCampaignId: number | null; items: { variantId: number; qty: number }[];
+export type OrderBody = Omit<OrderValues, "adCampaignId" | "deliveryDate" | "deliveryFee"> & {
+  deliveryDate: string | null; adCampaignId: number | null; deliveryFee: number; items: { variantId: number; qty: number }[];
 };
 
 export const emptyValues: OrderValues = {
   customerName: "", phone: "", governorate: GOVERNORATES[0], address: "", deliveryDate: "",
-  paymentMethod: "COD", adCampaignId: "", notes: "",
+  paymentMethod: "COD", adCampaignId: "", notes: "", deliveryFee: "",
 };
 
 type Props = {
   initialValues?: OrderValues;
   initialLines?: Line[];
+  /** Default delivery fee (from settings) for a new order; the user can change it per order. */
   deliveryFee: number;
   campaigns: Option[];
   submitLabel: string;
@@ -36,7 +37,10 @@ type Props = {
 };
 
 export default function OrderForm({ initialValues = emptyValues, initialLines = [], deliveryFee, campaigns, submitLabel, onSubmit, onCancel }: Props) {
-  const [v, setV] = useState<OrderValues>(initialValues);
+  const [v, setV] = useState<OrderValues>(() => ({
+    ...initialValues,
+    deliveryFee: initialValues.deliveryFee || (deliveryFee > 0 ? String(deliveryFee) : ""),
+  }));
   const [lines, setLines] = useState<Line[]>(initialLines);
   const [q, setQ] = useState("");
   const [options, setOptions] = useState<VariantOption[] | null>(null);
@@ -68,17 +72,22 @@ export default function OrderForm({ initialValues = emptyValues, initialLines = 
 
   const itemsTotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
   const pieces = lines.reduce((s, l) => s + l.qty, 0);
+  const feeText = v.deliveryFee.trim();
+  const fee = feeText === "" ? 0 : Number(feeText);
+  const feeOk = Number.isFinite(fee) && fee >= 0 && fee < 1000;
 
   async function submit() {
     setError("");
     if (!v.customerName.trim() || !v.phone.trim() || !v.address.trim()) { setError("الاسم والهاتف والعنوان مطلوبة"); return; }
     if (lines.length === 0) { setError("أضف قطعة واحدة على الأقل"); return; }
     if (lines.some((l) => !(l.qty >= 1))) { setError("الكمية يجب أن تكون 1 أو أكثر"); return; }
+    if (!feeOk) { setError("رسوم التوصيل يجب أن تكون رقماً صحيحاً (0 أو أكثر)"); return; }
     setBusy(true);
     try {
       await onSubmit({
         ...v,
         deliveryDate: v.deliveryDate || null,
+        deliveryFee: Math.round(fee * 100) / 100,
         adCampaignId: v.adCampaignId ? Number(v.adCampaignId) : null,
         items: lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
       });
@@ -191,13 +200,17 @@ export default function OrderForm({ initialValues = emptyValues, initialLines = 
               </select>
             </label>
           )}
+          <label className="field">رسوم التوصيل على الزبونة (د.أ)
+            <input className="input" value={v.deliveryFee} onChange={(e) => set({ deliveryFee: e.target.value })}
+                   inputMode="decimal" dir="ltr" placeholder="0.00" autoComplete="off" />
+          </label>
           <label className="field wide">ملاحظات <span className="opt">(اختياري)</span><textarea className="input" rows={2} value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
         </div>
 
         <dl className="totals">
           <div><dt>مجموع القطع</dt><dd>{money(itemsTotal)} <small>د.أ</small></dd></div>
-          <div><dt>التوصيل</dt><dd>{money(deliveryFee)} <small>د.أ</small></dd></div>
-          <div className="grand"><dt>المطلوب من الزبونة</dt><dd>{money(itemsTotal + deliveryFee)} <small>د.أ</small></dd></div>
+          <div><dt>التوصيل</dt><dd>{money(feeOk ? fee : 0)} <small>د.أ</small></dd></div>
+          <div className="grand"><dt>المطلوب من الزبونة</dt><dd>{money(itemsTotal + (feeOk ? fee : 0))} <small>د.أ</small></dd></div>
         </dl>
         {v.paymentMethod === "CLIQ" && <p className="muted" style={{ margin: "8px 0 0" }}>طلب كليك يبدأ «بانتظار الدفع» ولا يُجهَّز حتى تأكيد التحويل.</p>}
 

@@ -41,5 +41,6 @@ body:has(.label-screen) { background: #e9e6ea; }
   .label-screen { padding: 0; gap: 0; display: block; }
   .label-toolbar { display: none !important; }
   .label { box-shadow: none; width: 100mm; min-height: 150mm; }
+  .label + .label { break-before: page; }   /* several labels (print all): one per sheet */
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

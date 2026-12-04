@@ -237,7 +237,8 @@ public class OrderService {
             itemsTotal = itemsTotal.add(products.get(locked.get(e.getKey()).getProductId()).salePrice
                 .multiply(BigDecimal.valueOf(e.getValue())));
         }
-        BigDecimal fee = deliveryFee(setting("delivery_fee"));
+        BigDecimal fee = r.deliveryFee() != null ? r.deliveryFee().setScale(2, RoundingMode.HALF_UP)
+            : deliveryFee(setting("delivery_fee"));
         OrderStatus status = r.paymentMethod() == PaymentMethod.CLIQ ? OrderStatus.PENDING_PAYMENT : OrderStatus.PREPARING;
         PaymentStatus payment = r.paymentMethod() == PaymentMethod.CLIQ ? PaymentStatus.AWAITING_TRANSFER : PaymentStatus.UNPAID;
 
@@ -346,7 +347,8 @@ public class OrderService {
             UPDATE orders SET customer_name = :name, phone = :phone, governorate = :gov, address = :address,
                    delivery_date = :deliveryDate, payment_method = :method, payment_status = :payment,
                    status = :status, ad_campaign_id = :campaign, notes = :notes, customer_id = :customerId,
-                   items_total = :itemsTotal, grand_total = :itemsTotal + delivery_fee, updated_at = now()
+                   items_total = :itemsTotal, delivery_fee = COALESCE(:fee, delivery_fee),
+                   grand_total = :itemsTotal + COALESCE(:fee, delivery_fee), updated_at = now()
             WHERE id = :id
             """, new MapSqlParameterSource()
             .addValue("id", id)
@@ -361,7 +363,9 @@ public class OrderService {
             .addValue("campaign", r.adCampaignId(), Types.BIGINT)
             .addValue("notes", blankToNull(r.notes()), Types.VARCHAR)
             .addValue("customerId", customerIdFor(phone), Types.BIGINT)
-            .addValue("itemsTotal", itemsTotal));
+            .addValue("itemsTotal", itemsTotal)
+            .addValue("fee", r.deliveryFee() == null ? null : r.deliveryFee().setScale(2, RoundingMode.HALF_UP),
+                Types.NUMERIC));
         audit.record(actor.id(), "ORDER_EDITED", "order", id, Map.of("orderNo", o.orderNo, "items", changes));
         return get(id);
     }

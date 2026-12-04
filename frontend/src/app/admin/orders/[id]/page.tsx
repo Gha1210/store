@@ -142,6 +142,7 @@ export default function OrderPage() {
       customerName: o.customerName, phone: o.phone, governorate: o.governorate, address: o.address,
       deliveryDate: o.deliveryDate ?? "", paymentMethod: o.paymentMethod,
       adCampaignId: o.adCampaignId ? String(o.adCampaignId) : "", notes: o.notes ?? "",
+      deliveryFee: String(o.deliveryFee),
     };
     const lines: Line[] = o.items.map((i) => ({
       variantId: i.variantId, productName: i.productName, color: i.color, size: i.size,
