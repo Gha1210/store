@@ -113,7 +113,7 @@ public class CatalogService {
         v.setLowStockThreshold(r.lowStockThreshold() == null ? 2 : r.lowStockThreshold());
         v = variants.saveAndFlush(v);
         if (qty > 0) {
-            movements.save(new StockMovement(v.getId(), qty, StockReason.RESTOCK, null, adminId, "Initial stock"));
+            movements.save(new StockMovement(v.getId(), qty, StockReason.RESTOCK, null, adminId, "المخزون الأول"));
         }
         return toDto(v);
     }

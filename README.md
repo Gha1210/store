@@ -26,6 +26,9 @@ Expected: `{"status":"UP","db":"UP","tables":...}` (tables includes Flyway's own
 
 Inspect the DB with DBeaver: host `localhost`, port `5432`, db/user/password `store`.
 
+## Tests
+See [TESTING.md](TESTING.md): `mvn test` in `backend/` (needs Docker running) and `npm test` in `frontend/`.
+
 ## Git
 
 ```bash

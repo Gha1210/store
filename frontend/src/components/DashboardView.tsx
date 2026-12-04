@@ -6,35 +6,14 @@ import { api } from "@/lib/api";
 import type { DashboardData } from "@/lib/types";
 import StatCard from "@/components/StatCard";
 import { ColorName, SizeTag, Stock } from "@/components/Garment";
+import { ammanToday, minusDays, num, rangeFor, type Preset } from "@/lib/dashboard";
 
-type Preset = "today" | "7" | "30" | "custom";
 const presets: { id: Preset; label: string }[] = [
   { id: "today", label: "اليوم" },
   { id: "7", label: "آخر 7 أيام" },
   { id: "30", label: "آخر 30 يوماً" },
   { id: "custom", label: "مدة مخصصة" },
 ];
-
-/** Today's date in Amman as YYYY-MM-DD. */
-const ammanToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Amman" }).format(new Date());
-const minusDays = (iso: string, n: number) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - n);
-  return d.toISOString().slice(0, 10);
-};
-/** 1,234 or 1,234.50; negatives get a real minus sign kept on the left inside Arabic (RTL) text. */
-const num = (n: number) => {
-  const s = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
-  return n < 0 ? `\u200E\u2212${s}` : s;
-};
-
-function rangeFor(preset: Preset, from: string, to: string): [string, string] | null {
-  const today = ammanToday();
-  if (preset === "today") return [today, today];
-  if (preset === "7") return [minusDays(today, 6), today];
-  if (preset === "30") return [minusDays(today, 29), today];
-  return from && to && from <= to ? [from, to] : null;
-}
 
 export default function DashboardView() {
   const [preset, setPreset] = useState<Preset>("7");
