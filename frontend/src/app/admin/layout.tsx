@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import Sidebar from "@/components/Sidebar";
 import "./catalog.css";
 import "./orders.css";
+import "./dashboard.css";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();

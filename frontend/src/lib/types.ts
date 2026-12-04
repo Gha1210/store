@@ -79,3 +79,17 @@ export const paymentTone: Record<PaymentStatus, string> = { UNPAID: "pill-gray",
 export const methodLabels: Record<PaymentMethod, string> = { COD: "الدفع عند الاستلام", CLIQ: "تحويل كليك" };
 export const sourceLabels: Record<OrderSource, string> = { WEBSITE: "الموقع", EMPLOYEE: "موظف", ADMIN: "المدير" };
 export const GOVERNORATES = ["عمّان", "إربد", "الزرقاء", "البلقاء", "مادبا", "جرش", "عجلون", "المفرق", "الكرك", "الطفيلة", "معان", "العقبة"];
+
+// Admin dashboard (GET admin/dashboard?from=&to=). Profit uses the day an order reached its final state.
+export type DashboardData = {
+  from: string; to: string;
+  profit: {
+    sales: number; itemsMargin: number; deliveryFees: number; deliveryCosts: number; adCost: number; netProfit: number;
+    piecesSold: number; delivered: number; returned: number; refused: number; missingDeliveryCost: number; activeCampaigns: number;
+  };
+  orders: { created: number; cancelled: number; open: number; settled: number };
+  pipeline: { pendingPayment: number; preparing: number; shipped: number; pendingDeletes: number };
+  topModels: { productId: number; name: string; qty: number; margin: number }[];
+  lowStock: { variantId: number; productId: number; productName: string; color: string; size: string; stockQty: number; threshold: number }[];
+  lowStockTotal: number;
+};
