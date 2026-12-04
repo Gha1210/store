@@ -31,18 +31,29 @@ export default function ProductPage() {
   const [nv, setNv] = useState({ color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" });
   const [ni, setNi] = useState<{ kind: ImageKind; color: string; url: string }>({ kind: "FRONT", color: "", url: "" });
 
+  const show = useCallback((d: ProductDetail) => {
+    setP(d);
+    setCategoryId(String(d.categoryId)); setName(d.name); setDescription(d.description ?? "");
+    setWholesale(String(d.wholesalePrice)); setSale(String(d.salePrice)); setStatus(d.status);
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const d = await api<ProductDetail>(`admin/products/${id}`);
-      setP(d);
-      setCategoryId(String(d.categoryId)); setName(d.name); setDescription(d.description ?? "");
-      setWholesale(String(d.wholesalePrice)); setSale(String(d.salePrice)); setStatus(d.status);
+      show(await api<ProductDetail>(`admin/products/${id}`));
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [id]);
+  }, [id, show]);
 
-  useEffect(() => { load(); api<Category[]>("admin/categories").then(setCats).catch(() => {}); }, [load]);
+  // State is only set in the promise callbacks, and ignored if the user already moved to another product.
+  useEffect(() => {
+    let active = true;
+    api<ProductDetail>(`admin/products/${id}`)
+      .then((d) => { if (active) show(d); })
+      .catch((e) => { if (active) setError((e as Error).message); });
+    api<Category[]>("admin/categories").then((c) => { if (active) setCats(c); }).catch(() => {});
+    return () => { active = false; };
+  }, [id, show]);
 
   async function run(fn: () => Promise<unknown>, ok?: string) {
     setError(""); setMsg("");
