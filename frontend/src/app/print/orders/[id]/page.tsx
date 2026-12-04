@@ -29,7 +29,7 @@ export default async function PrintOrderLabel({ params }: { params: Promise<{ id
         <AutoPrint />
         <a className="btn" href={`/admin/orders/${o.id}`}>رجوع للطلب</a>
         <p className="muted">
-          في نافذة الطباعة: اختر طابعة الملصقات، حجم الورق 100×150 ملم (4×6 إنش)، الهوامش: بلا، المقياس: 100%.
+          في نافذة الطباعة: اختر طابعة الملصقات، حجم الورق 100×100 ملم (4×4 إنش)، الهوامش: بلا، المقياس: 100%.
         </p>
       </div>
 

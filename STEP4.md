@@ -53,7 +53,9 @@ Supabase was baselined at version 2.
 
 ## Shipping label (print)
 "طباعة الملصق" on the order page opens `/print/orders/{id}` in a new tab and brings up the print dialog.
-It's a 4×6 in (100×150 mm) label in black only, for the thermal label printer. It shows the order number, the
-recipient (name, phone, governorate, address), a boxed amount to collect (or "paid, collect nothing"), what to
-collect if the order is refused, the pieces inside, and the order notes. It shows no wholesale prices.
-In the print dialog: choose the label printer, paper 100×150 mm (4×6"), margins none, scale 100%.
+It's a 10×10 cm (100×100 mm) label in black only, for the thermal label printer. It shows the logo and an
+Instagram QR code, the order number, the recipient (name, phone, governorate, address), a boxed amount to collect
+(or "paid, collect nothing"), what to collect if the order is refused, the pieces inside with each piece's sale
+price (so the courier can handle a partial return), the order notes, and the store's WhatsApp number for questions
+and feedback. It shows no wholesale prices. Orders with more than 4 lines get a tighter contents list.
+In the print dialog: choose the label printer, paper 100×100 mm (4×4"), margins none, scale 100%.
