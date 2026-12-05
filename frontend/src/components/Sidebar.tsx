@@ -7,8 +7,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import Brand from "@/components/Brand";
 import type { Area } from "@/lib/types";
 
-/** exact: active only on this very path (a parent of other items, like /admin/finance). */
-type Item = { href: string; label: string; icon: IconName; exact?: boolean };
+type Item = { href: string; label: string; icon: IconName };
 type Group = { title?: string; items: Item[] };
 
 const adminNav: Group[] = [
@@ -21,12 +20,8 @@ const adminNav: Group[] = [
     { href: "/admin/products", label: "الموديلات", icon: "hanger" },
     { href: "/admin/inventory", label: "الجرد", icon: "boxes" },
   ] },
-  { title: "المالية", items: [
-    { href: "/admin/finance", label: "الصندوق", icon: "wallet", exact: true },
-    { href: "/admin/finance/expenses", label: "المصاريف", icon: "receipt" },
-    { href: "/admin/finance/salaries", label: "الرواتب", icon: "team" },
-    { href: "/admin/finance/purchases", label: "مشتريات البضاعة", icon: "boxes" },
-  ] },
+  // The cash box, expenses, salaries and purchases are tabs inside this one page (app/admin/finance/layout.tsx).
+  { items: [{ href: "/admin/finance", label: "المالية", icon: "wallet" }] },
   { title: "الفريق", items: [
     { href: "/admin/employees", label: "الموظفون والدوام", icon: "team" },
     { href: "/admin/approvals", label: "الموافقات", icon: "approve" },
@@ -75,7 +70,7 @@ export default function Sidebar({ name, area }: { name: string; area: Area }) {
           <div key={gi} style={{ display: "contents" }}>
             {g.title && <div className="nav-group">{g.title}</div>}
             {g.items.map((i) => {
-              const active = i.href === home || i.exact ? pathname === i.href : pathname.startsWith(i.href);
+              const active = i.href === home ? pathname === home : pathname.startsWith(i.href);
               return (
                 <Link key={i.href} href={i.href} className={active ? "nav active" : "nav"}
                       aria-current={active ? "page" : undefined}>

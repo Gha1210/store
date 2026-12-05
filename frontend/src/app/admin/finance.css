@@ -38,3 +38,16 @@
   .balance-card .value { font-size: 1.8rem; }
   .pay-cell { justify-content: flex-start; }
 }
+
+/* tabs across the top of the finance section */
+.subnav {
+  display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
+  margin-bottom: 4px;
+}
+.subnav-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; white-space: nowrap;
+  font-weight: 600; font-size: var(--fs-sm); color: var(--ink-2);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.subnav-item:hover { color: var(--ink); }
+.subnav-item.on { color: var(--accent-deep); border-bottom-color: var(--accent); }
