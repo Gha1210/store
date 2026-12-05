@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, json } from "@/lib/api";
 import { type Employee, WEEK } from "@/lib/types";
-import { dayRange, hhmm, money, priceError, toNum } from "@/lib/format";
+import { dayRange, money, priceError, shiftRange, toNum } from "@/lib/format";
 import { ammanToday } from "@/lib/dashboard";
 import Icon from "@/components/Icon";
 
@@ -101,7 +101,7 @@ export default function EmployeesPage() {
                       </td>
                       <td data-label="دوام اليوم">
                         {onLeave ? <span className="pill pill-plum">إجازة</span>
-                          : shift ? <span dir="ltr">{hhmm(shift.startTime)}–{hhmm(shift.endTime)}</span>
+                          : shift ? <span className="nowrap">{shiftRange(shift.startTime, shift.endTime)}</span>
                           : <span className="muted">عطلة</span>}
                       </td>
                       <td data-label="أيام الدوام">

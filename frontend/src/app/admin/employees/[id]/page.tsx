@@ -7,6 +7,7 @@ import { api, json } from "@/lib/api";
 import { type CashEntry, type Employee, type Leave, WEEK, decisionLabels, decisionTone } from "@/lib/types";
 import { dateOnly, dayRange, hhmm, money, priceError, shortDate, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
+import TimeSelect from "@/components/TimeSelect";
 
 type DayRow = { on: boolean; start: string; end: string };
 
@@ -194,12 +195,11 @@ export default function EmployeePage() {
                   {w.label}
                 </label>
                 {d.on ? (
-                  <span className="week-times" dir="ltr">
-                    <input className="input" type="time" value={d.start} aria-label={`بداية ${w.label}`}
-                           onChange={(x) => setDays({ ...days, [w.day]: { ...d, start: x.target.value } })} />
-                    <span>–</span>
-                    <input className="input" type="time" value={d.end} aria-label={`نهاية ${w.label}`}
-                           onChange={(x) => setDays({ ...days, [w.day]: { ...d, end: x.target.value } })} />
+                  <span className="week-times">
+                    <span className="muted">من</span>
+                    <TimeSelect value={d.start} label={`بداية ${w.label}`} onChange={(v) => setDays({ ...days, [w.day]: { ...d, start: v } })} />
+                    <span className="muted">إلى</span>
+                    <TimeSelect value={d.end} label={`نهاية ${w.label}`} onChange={(v) => setDays({ ...days, [w.day]: { ...d, end: v } })} />
                   </span>
                 ) : <span className="muted">عطلة</span>}
               </div>

@@ -38,8 +38,29 @@ export function priceError(label: string, text: string): string | null {
   return null;
 }
 
-/** "10:00:00" -> "10:00". */
+/** "10:00:00" -> "10:00" (24-hour, the form the API and the time pickers use). */
 export const hhmm = (t: string) => t.slice(0, 5);
+
+/** 24-hour "HH:mm" as hour 1–12, minutes and ص (AM) / م (PM). */
+export function to12(t: string): { hour: number; minute: string; pm: boolean } {
+  const [h, m] = hhmm(t).split(":").map(Number);
+  return { hour: h % 12 === 0 ? 12 : h % 12, minute: String(m).padStart(2, "0"), pm: h >= 12 };
+}
+
+/** Hour 1–12, minutes and AM/PM back to 24-hour "HH:mm". */
+export function from12(hour: number, minute: string, pm: boolean): string {
+  const h = (hour % 12) + (pm ? 12 : 0);
+  return `${String(h).padStart(2, "0")}:${minute}`;
+}
+
+/** "18:30:00" -> "6:30 م", "09:00" -> "9:00 ص", "12:00" -> "12:00 م", "00:00" -> "12:00 ص". */
+export function clock12(t: string): string {
+  const { hour, minute, pm } = to12(t);
+  return `${hour}:${minute} ${pm ? "م" : "ص"}`;
+}
+
+/** A shift as "10:00 ص – 6:00 م" (reads start first in RTL text). */
+export const shiftRange = (start: string, end: string) => `${clock12(start)} – ${clock12(end)}`;
 
 /** A short day like "٥ آذار" for leave ranges and campaign dates (Amman calendar). */
 export const shortDate = (iso: string) =>

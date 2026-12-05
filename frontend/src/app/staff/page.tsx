@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { type Approval, type StaffHome, WEEK, decisionLabels, decisionTone } from "@/lib/types";
-import { dateOnly, dateTime, dayRange, hhmm } from "@/lib/format";
+import { dateOnly, dateTime, dayRange, shiftRange } from "@/lib/format";
 import { ammanToday, num } from "@/lib/dashboard";
 import StatCard from "@/components/StatCard";
 import Icon from "@/components/Icon";
@@ -68,7 +68,7 @@ export default function StaffHomePage() {
           <dl className="facts">
             <div><dt>اليوم</dt><dd>
               {onLeaveToday ? <span className="pill pill-green">إجازة</span>
-                : home.todayShift ? <b dir="ltr">{hhmm(home.todayShift.startTime)} – {hhmm(home.todayShift.endTime)}</b>
+                : home.todayShift ? <b className="nowrap">{shiftRange(home.todayShift.startTime, home.todayShift.endTime)}</b>
                 : <span className="muted">يوم عطلة</span>}
             </dd></div>
             {leave && !onLeaveToday && (

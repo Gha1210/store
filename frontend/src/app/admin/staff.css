@@ -18,7 +18,10 @@
 .week-row.on { background: var(--sunken); }
 .week-row .check { min-width: 110px; }
 .week-times { display: inline-flex; align-items: center; gap: 8px; }
-.week-times .input { width: 120px; margin: 0; }
+.week-times { flex-wrap: wrap; }
+.time-select { display: inline-flex; align-items: center; gap: 4px; direction: ltr; }
+.time-select .input { width: auto; min-width: 56px; margin: 0; padding-inline: 8px; }
+.nowrap { white-space: nowrap; }
 
 /* approvals */
 .decision-list { display: grid; gap: 10px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { money, priceError, toNum, whatsapp } from "./format";
+import { clock12, from12, money, priceError, to12, toNum, whatsapp } from "./format";
 
 describe("toNum", () => {
   it("reads Latin and Arabic digits", () => {
@@ -53,5 +53,23 @@ describe("money", () => {
   it("always shows two decimals", () => {
     expect(money(5)).toBe("5.00");
     expect(money(2.5)).toBe("2.50");
+  });
+});
+
+describe("12-hour clock", () => {
+  it("shows ص and م", () => {
+    expect(clock12("09:00:00")).toBe("9:00 ص");
+    expect(clock12("18:30")).toBe("6:30 م");
+    expect(clock12("12:00")).toBe("12:00 م");
+    expect(clock12("00:15")).toBe("12:15 ص");
+  });
+  it("round-trips every minute of the day", () => {
+    for (let h = 0; h < 24; h++) {
+      for (const m of ["00", "05", "30", "59"]) {
+        const t = `${String(h).padStart(2, "0")}:${m}`;
+        const x = to12(t);
+        expect(from12(x.hour, x.minute, x.pm)).toBe(t);
+      }
+    }
   });
 });

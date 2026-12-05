@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, json } from "@/lib/api";
 import { type Leave, type StaffHome, WEEK, decisionLabels, decisionTone } from "@/lib/types";
-import { dayRange, hhmm } from "@/lib/format";
+import { dayRange, shiftRange } from "@/lib/format";
 import { ammanToday } from "@/lib/dashboard";
 import Icon from "@/components/Icon";
 
@@ -81,7 +81,7 @@ export default function MyLeavePage() {
                 return (
                   <li key={w.day} className={[w.day === home.todayWeekday ? "today" : "", s ? "" : "off"].join(" ")}>
                     <span>{w.label}{w.day === home.todayWeekday && <span className="muted"> (اليوم)</span>}</span>
-                    {s ? <b dir="ltr">{hhmm(s.startTime)} – {hhmm(s.endTime)}</b> : <span>عطلة</span>}
+                    {s ? <b className="nowrap">{shiftRange(s.startTime, s.endTime)}</b> : <span>عطلة</span>}
                   </li>
                 );
               })}
