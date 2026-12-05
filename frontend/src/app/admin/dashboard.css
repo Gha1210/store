@@ -47,3 +47,35 @@
   .seg { flex: 1 0 auto; padding-inline: 10px; }
   .dash { gap: 16px; }
 }
+
+/* ---------- Cash box strip and order status chart ---------- */
+.cashbox {
+  display: flex; align-items: center; gap: 14px; padding: 16px 22px;
+  background: var(--wine); color: var(--ivory); border-radius: var(--r-md); box-shadow: var(--shadow);
+}
+.cashbox:hover { background: var(--wine-2); }
+.cashbox svg { color: var(--wine-ink); flex: none; }
+.cashbox-label { font-weight: 700; display: flex; flex-direction: column; }
+.cashbox-label small { font-weight: 400; font-size: var(--fs-xs); color: var(--wine-ink); margin-top: 2px; }
+.cashbox b { margin-inline-start: auto; font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cashbox b small { font-size: var(--fs-base); font-weight: 600; color: var(--wine-ink); margin-inline-start: 6px; }
+.cashbox-neg b { color: #ffb4a8; }
+
+.status-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.status-chart li {
+  display: grid; grid-template-columns: 150px 1fr 32px 40px; align-items: center; gap: 12px;
+  padding: 2px 0; border-radius: var(--r-sm);
+}
+.status-chart li:hover .bar-fill { background: var(--accent-deep); }
+.status-chart li.zero { opacity: .5; }
+.status-chart .bar-track { display: block; height: 10px; }
+.status-chart .bar-fill { display: block; min-width: 0; border-radius: 0 4px 4px 0; }
+[dir="rtl"] .status-chart .bar-fill { border-radius: 4px 0 0 4px; }
+.status-chart b { text-align: end; font-variant-numeric: tabular-nums; }
+.status-chart .pct { font-size: var(--fs-xs); text-align: end; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .cashbox { padding: 14px 16px; flex-wrap: wrap; }
+  .cashbox b { font-size: var(--fs-lg); }
+  .status-chart li { grid-template-columns: 120px 1fr 28px 36px; gap: 8px; }
+}

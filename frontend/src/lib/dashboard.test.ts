@@ -21,6 +21,7 @@ describe("rangeFor", () => {
   const today = "2026-12-05";
   it("covers today, 7 and 30 days with both ends included", () => {
     expect(rangeFor("today", "", "", today)).toEqual([today, today]);
+    expect(rangeFor("month", "", "", "2026-12-05")).toEqual(["2026-12-01", "2026-12-05"]);
     expect(rangeFor("7", "", "", today)).toEqual(["2026-11-29", today]);
     expect(rangeFor("30", "", "", today)).toEqual(["2026-11-06", today]);
   });

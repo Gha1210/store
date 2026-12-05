@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, json } from "@/lib/api";
 import { type Employee, WEEK } from "@/lib/types";
-import { dayRange, hhmm } from "@/lib/format";
+import { dayRange, hhmm, money, priceError, toNum } from "@/lib/format";
 import { ammanToday } from "@/lib/dashboard";
 import Icon from "@/components/Icon";
 
-const empty = { fullName: "", phone: "", password: "", hiredAt: "", notes: "" };
+const empty = { fullName: "", phone: "", password: "", hiredAt: "", salary: "", notes: "" };
 
 /** Today in Amman as a Date.getDay() number (0 = Sunday). */
 const ammanWeekday = () =>
@@ -34,9 +34,11 @@ export default function EmployeesPage() {
     setError("");
     if (!form.fullName.trim() || !form.phone.trim()) { setError("الاسم ورقم الهاتف مطلوبان"); return; }
     if (form.password.length < 8) { setError("كلمة السر 8 أحرف على الأقل"); return; }
+    const salaryBad = form.salary.trim() && priceError("الراتب", form.salary);
+    if (salaryBad) { setError(salaryBad); return; }
     setBusy(true);
     try {
-      await api("admin/employees", { method: "POST", ...json({ ...form, hiredAt: form.hiredAt || null }) });
+      await api("admin/employees", { method: "POST", ...json({ ...form, hiredAt: form.hiredAt || null, salary: toNum(form.salary) }) });
       setForm(empty); setAdding(false); await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -67,6 +69,7 @@ export default function EmployeesPage() {
             <label className="field">رقم الهاتف<input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" dir="ltr" placeholder="07XXXXXXXX" autoComplete="off" /></label>
             <label className="field">كلمة السر <span className="opt">(8 أحرف على الأقل)</span><input className="input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} dir="ltr" autoComplete="new-password" /></label>
             <label className="field">تاريخ التعيين <span className="opt">(اختياري)</span><input className="input" type="date" dir="ltr" value={form.hiredAt} onChange={(e) => setForm({ ...form, hiredAt: e.target.value })} /></label>
+            <label className="field">الراتب الشهري (د.أ) <span className="opt">(اختياري)</span><input className="input" value={form.salary} onChange={(e) => setForm({ ...form, salary: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.00" /></label>
             <label className="field wide">ملاحظات <span className="opt">(اختياري)</span><input className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
           </div>
           <div className="form-actions">
@@ -85,7 +88,7 @@ export default function EmployeesPage() {
         ) : (
           <div className="table-wrap">
             <table className="table stack">
-              <thead><tr><th>الموظف</th><th>دوام اليوم</th><th>أيام الدوام</th><th>الطلبات</th><th>الحالة</th></tr></thead>
+              <thead><tr><th>الموظف</th><th>دوام اليوم</th><th>أيام الدوام</th><th>الراتب</th><th>الطلبات</th><th>الحالة</th></tr></thead>
               <tbody>
                 {list.map((e) => {
                   const shift = e.schedule.find((s) => s.weekday === today);
@@ -115,6 +118,7 @@ export default function EmployeesPage() {
                           <div className="sub muted">إجازة قادمة: {dayRange(e.currentLeave.fromDate, e.currentLeave.toDate)}</div>
                         )}
                       </td>
+                      <td data-label="الراتب">{e.salary === null ? <span className="muted">—</span> : <><span className="num">{money(e.salary)}</span> <small className="muted">د.أ</small></>}</td>
                       <td data-label="الطلبات">{e.ordersCreated}</td>
                       <td className="push">
                         <span className={e.status === "ACTIVE" ? "pill pill-green" : "pill pill-red"}>

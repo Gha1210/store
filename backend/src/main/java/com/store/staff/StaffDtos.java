@@ -1,11 +1,14 @@
 package com.store.staff;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -18,17 +21,19 @@ public final class StaffDtos {
     public record Shift(@NotNull @Min(0) @Max(6) Integer weekday, @NotNull LocalTime startTime, @NotNull LocalTime endTime) {}
 
     public record Employee(Long id, String fullName, String phone, String status, LocalDate hiredAt, String notes,
-                           Instant createdAt, List<Shift> schedule, long ordersCreated, LeaveDto currentLeave) {}
+                           BigDecimal salary, Instant createdAt, List<Shift> schedule, long ordersCreated, LeaveDto currentLeave) {}
 
     public record EmployeeCreate(@NotBlank @Size(max = 120) String fullName,
                                  @NotBlank @Size(max = 20) String phone,
                                  @NotBlank @Size(min = 8, max = 72) String password,
                                  LocalDate hiredAt,
+                                 @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal salary,
                                  @Size(max = 1000) String notes) {}
 
     public record EmployeeUpdate(@NotBlank @Size(max = 120) String fullName,
                                  @NotBlank @Size(max = 20) String phone,
                                  LocalDate hiredAt,
+                                 @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal salary,
                                  @Size(max = 1000) String notes) {}
 
     public record StatusChange(@NotBlank String status) {}

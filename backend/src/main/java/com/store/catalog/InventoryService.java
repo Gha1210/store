@@ -16,8 +16,11 @@ public class InventoryService {
     private final VariantRepository variants;
     private final MovementRepository movements;
     private final NamedParameterJdbcTemplate jdbc;
+    private final com.store.finance.FinanceService finance;
 
-    public InventoryService(VariantRepository variants, MovementRepository movements, NamedParameterJdbcTemplate jdbc) {
+    public InventoryService(VariantRepository variants, MovementRepository movements, NamedParameterJdbcTemplate jdbc,
+                            com.store.finance.FinanceService finance) {
+        this.finance = finance;
         this.variants = variants;
         this.movements = movements;
         this.jdbc = jdbc;
@@ -69,7 +72,10 @@ public class InventoryService {
         }
         v.setStockQty(newQty);
         variants.saveAndFlush(v);
-        movements.save(new StockMovement(variantId, r.delta(), r.reason(), null, adminId, CatalogService.blankToNull(r.note())));
+        StockMovement m = movements.save(new StockMovement(variantId, r.delta(), r.reason(), null, adminId, CatalogService.blankToNull(r.note())));
+        if (r.reason() == StockReason.RESTOCK && !Boolean.FALSE.equals(r.chargeCash())) {
+            finance.recordPurchase(variantId, m.getId(), r.delta(), adminId);
+        }
         return CatalogService.toDto(v);
     }
 

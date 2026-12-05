@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { priceError, toNum } from "@/lib/format";
+import { priceError, toNum, money } from "@/lib/format";
 import { api, json } from "@/lib/api";
 import { Category, ImageKind, ProductDetail, kindLabels } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
@@ -23,6 +23,7 @@ export default function NewProductPage() {
   const [wholesale, setWholesale] = useState("");
   const [sale, setSale] = useState("");
   const [status, setStatus] = useState("ACTIVE");
+  const [chargeCash, setChargeCash] = useState(true);
   const [variants, setVariants] = useState<VRow[]>([{ color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" }]);
   const [imgs, setImgs] = useState<IRow[]>([]);
   const [error, setError] = useState("");
@@ -72,7 +73,7 @@ export default function NewProductPage() {
           wholesalePrice: toNum(wholesale), salePrice: toNum(sale),
           variants: vs.map((v) => ({
             color: v.color, size: v.size, sku: v.sku,
-            initialQty: toNum(v.initialQty) ?? 0, lowStockThreshold: toNum(v.lowStockThreshold) ?? 2,
+            initialQty: toNum(v.initialQty) ?? 0, lowStockThreshold: toNum(v.lowStockThreshold) ?? 2, chargeCash,
           })),
           images: imgs.filter((x) => x.url.trim()).map((x, i) => ({ kind: x.kind, color: x.color, url: x.url, sortOrder: i })),
         }),
@@ -141,6 +142,19 @@ export default function NewProductPage() {
         <button className="btn" onClick={() => setVariants((vs) => [...vs, { color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" }])}>
           <Icon name="plus" size={18} />سطر جديد
         </button>
+        <div style={{ marginTop: 16 }}>
+          <label className="check">
+            <input type="checkbox" checked={chargeCash} onChange={(e) => setChargeCash(e.target.checked)} />
+            خصم تكلفة البضاعة من الصندوق
+            {(() => {
+              const qty = variants.reduce((n, v) => n + (Number.isInteger(toNum(v.initialQty)) ? toNum(v.initialQty)! : 0), 0);
+              const w = toNum(wholesale);
+              return qty > 0 && w !== null && !Number.isNaN(w)
+                ? <span className="muted">({qty} قطعة × {money(w)} = {money(qty * w)} د.أ)</span> : null;
+            })()}
+          </label>
+          <p className="section-note" style={{ margin: "6px 0 0" }}>ألغِ الاختيار إذا كانت البضاعة موجودة قبل بدء استخدام النظام أو لم تُدفع من الصندوق.</p>
+        </div>
       </section>
 
       <section className="card">

@@ -19,10 +19,13 @@ public class CatalogService {
     private final VariantRepository variants;
     private final ImageRepository images;
     private final MovementRepository movements;
+    private final com.store.finance.FinanceService finance;
     private final NamedParameterJdbcTemplate jdbc;
 
     public CatalogService(CategoryRepository categories, ProductRepository products, VariantRepository variants,
-                          ImageRepository images, MovementRepository movements, NamedParameterJdbcTemplate jdbc) {
+                          ImageRepository images, MovementRepository movements, NamedParameterJdbcTemplate jdbc,
+                          com.store.finance.FinanceService finance) {
+        this.finance = finance;
         this.categories = categories;
         this.products = products;
         this.variants = variants;
@@ -113,7 +116,8 @@ public class CatalogService {
         v.setLowStockThreshold(r.lowStockThreshold() == null ? 2 : r.lowStockThreshold());
         v = variants.saveAndFlush(v);
         if (qty > 0) {
-            movements.save(new StockMovement(v.getId(), qty, StockReason.RESTOCK, null, adminId, "المخزون الأول"));
+            StockMovement m = movements.save(new StockMovement(v.getId(), qty, StockReason.RESTOCK, null, adminId, "المخزون الأول"));
+            if (!Boolean.FALSE.equals(r.chargeCash())) finance.recordPurchase(v.getId(), m.getId(), qty, adminId);
         }
         return toDto(v);
     }

@@ -34,6 +34,7 @@ export default function ProductPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [ev, setEv] = useState({ color: "", size: "", sku: "", lowStockThreshold: "2" });
   const [nv, setNv] = useState({ color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" });
+  const [nvCharge, setNvCharge] = useState(true);
   const [ni, setNi] = useState<{ kind: ImageKind; color: string; url: string }>({ kind: "FRONT", color: "", url: "" });
 
   const show = useCallback((d: ProductDetail) => {
@@ -77,7 +78,7 @@ export default function ProductPage() {
   const addVariant = () => run(async () => {
     await api(`admin/products/${id}/variants`, {
       method: "POST",
-      ...json({ color: nv.color, size: nv.size, sku: nv.sku, initialQty: toNum(nv.initialQty) ?? 0, lowStockThreshold: toNum(nv.lowStockThreshold) ?? 2 }),
+      ...json({ color: nv.color, size: nv.size, sku: nv.sku, initialQty: toNum(nv.initialQty) ?? 0, lowStockThreshold: toNum(nv.lowStockThreshold) ?? 2, chargeCash: nvCharge }),
     });
     setNv({ color: "", size: "", sku: "", initialQty: "0", lowStockThreshold: "2" });
   }, "تمت إضافة المتغير");
@@ -233,6 +234,10 @@ export default function ProductPage() {
             <label className="field">حد التنبيه<input className="input" value={nv.lowStockThreshold} onChange={(e) => setNv({ ...nv, lowStockThreshold: e.target.value })} inputMode="numeric" dir="ltr" /></label>
             <button className="btn btn-primary" onClick={addVariant}>إضافة</button>
           </div>
+          <label className="check" style={{ marginTop: 10 }}>
+            <input type="checkbox" checked={nvCharge} onChange={(e) => setNvCharge(e.target.checked)} />
+            خصم تكلفة الكمية من الصندوق (سعر الجملة × الكمية)
+          </label>
         </div>
       </section>
 

@@ -24,9 +24,12 @@ class CampaignIT extends IntegrationTest {
         assertThat(c.body().get("orders").asInt()).isZero();
         assertThat(c.body().get("costPerOrder").isNull()).isTrue();
 
-        Res u = adminPut("/api/admin/campaigns/" + id, body("cost", "200", "endDate", null));
-        assertThat(u.body().get("cost").decimalValue()).isEqualByComparingTo("200");
-        assertThat(u.body().get("endDate").isNull()).isTrue();
+        assertThat(c.body().get("budgetType").asText()).isEqualTo("TOTAL");
+        assertThat(c.body().get("totalCost").decimalValue()).isEqualByComparingTo("120.50");
+        assertThat(c.body().get("days").asInt()).isEqualTo(10);
+
+        Res u = adminPut("/api/admin/campaigns/" + id, body("cost", "200"));
+        assertThat(u.body().get("totalCost").decimalValue()).isEqualByComparingTo("200");
         assertThat(adminGet("/api/admin/campaigns").body()).hasSize(1);
         // the order form offers it
         assertThat(adminGet("/api/admin/orders/meta").body().get("campaigns").get(0).get("id").asLong()).isEqualTo(id);
@@ -39,6 +42,34 @@ class CampaignIT extends IntegrationTest {
         assertThat(adminPost("/api/admin/campaigns", body("cost", "-5")).status()).isEqualTo(400);
         assertThat(adminPost("/api/admin/campaigns", body("cost", "1.234")).status()).isEqualTo(400);
         assertThat(adminPost("/api/admin/campaigns", body("name", "")).error()).contains("مطلوب");
+        // a whole-campaign budget needs an end date (like Meta's lifetime budget); a daily one needs its amount
+        assertThat(adminPost("/api/admin/campaigns", body("endDate", null)).error()).contains("تاريخ نهاية");
+        assertThat(adminPost("/api/admin/campaigns", body("budgetType", "DAILY")).error()).contains("اليومية");
+        assertThat(adminPost("/api/admin/campaigns", body("budgetType", "WEEKLY")).status()).isEqualTo(400);
+    }
+
+    @Test
+    void dailyBudget() throws Exception {
+        // closed: 10 days x 4.5 = 45
+        Res closed = adminPost("/api/admin/campaigns", body("budgetType", "DAILY", "dailyBudget", "4.5", "cost", null));
+        assertThat(closed.status()).isEqualTo(200);
+        assertThat(closed.body().get("dailyBudget").decimalValue()).isEqualByComparingTo("4.5");
+        assertThat(closed.body().get("totalCost").decimalValue()).isEqualByComparingTo("45");
+        assertThat(closed.body().get("spentToDate").decimalValue()).isEqualByComparingTo("45");   // in the past
+
+        // open-ended, started 2 days ago: 3 days so far, no total yet
+        var today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Amman"));
+        Res open = adminPost("/api/admin/campaigns", body("budgetType", "DAILY", "dailyBudget", "5", "cost", null,
+            "startDate", today.minusDays(2).toString(), "endDate", null));
+        assertThat(open.status()).isEqualTo(200);
+        assertThat(open.body().get("totalCost").isNull()).isTrue();
+        assertThat(open.body().get("spentToDate").decimalValue()).isEqualByComparingTo("15");
+
+        // a future end date: only the days so far are spent
+        Res future = adminPost("/api/admin/campaigns", body("budgetType", "DAILY", "dailyBudget", "2", "cost", null,
+            "startDate", today.toString(), "endDate", today.plusDays(6).toString()));
+        assertThat(future.body().get("totalCost").decimalValue()).isEqualByComparingTo("14");
+        assertThat(future.body().get("spentToDate").decimalValue()).isEqualByComparingTo("2");
     }
 
     @Test

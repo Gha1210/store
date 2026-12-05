@@ -8,6 +8,7 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
   const [reason, setReason] = useState<"RESTOCK" | "MANUAL_ADJUST">("RESTOCK");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [chargeCash, setChargeCash] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +21,7 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
     setBusy(true);
     setError("");
     try {
-      await api(`admin/variants/${props.variantId}/stock`, { method: "POST", ...json({ delta, reason, note }) });
+      await api(`admin/variants/${props.variantId}/stock`, { method: "POST", ...json({ delta, reason, note, chargeCash: reason === "RESTOCK" && chargeCash }) });
       props.onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -45,6 +46,12 @@ export default function StockAdjust(props: { variantId: number; onDone: () => vo
         <label className="field">ملاحظة <span className="opt">{reason === "MANUAL_ADJUST" ? "(مطلوبة)" : "(اختياري)"}</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} style={{ minWidth: 240 }} />
         </label>
+        {reason === "RESTOCK" && (
+          <label className="check" title="سعر الجملة × الكمية يُخصم من الصندوق كمشتريات">
+            <input type="checkbox" checked={chargeCash} onChange={(e) => setChargeCash(e.target.checked)} />
+            خصم التكلفة من الصندوق
+          </label>
+        )}
         <button className="btn btn-primary" disabled={busy} onClick={submit}>حفظ التعديل</button>
         <button className="btn" onClick={props.onCancel}>إلغاء</button>
       </div>

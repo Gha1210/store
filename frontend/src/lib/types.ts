@@ -90,11 +90,16 @@ export const GOVERNORATES = ["عمّان", "إربد", "الزرقاء", "الب
 // Admin dashboard (GET admin/dashboard?from=&to=). Profit uses the day an order reached its final state.
 export type DashboardData = {
   from: string; to: string;
+  /** The cash box right now, whatever the range. */
+  cashBalance: number;
   profit: {
-    sales: number; itemsMargin: number; deliveryFees: number; deliveryCosts: number; adCost: number; netProfit: number;
+    sales: number; itemsMargin: number; deliveryFees: number; deliveryCosts: number; adCost: number;
+    salaries: number; expenses: number; netProfit: number;
     piecesSold: number; delivered: number; returned: number; refused: number; missingDeliveryCost: number; activeCampaigns: number;
   };
   orders: { created: number; cancelled: number; open: number; settled: number };
+  /** Orders created in the range by current status, all seven in the store's order. */
+  statuses: { status: OrderStatus; count: number }[];
   pipeline: { pendingPayment: number; preparing: number; shipped: number; pendingDeletes: number };
   topModels: { productId: number; name: string; qty: number; margin: number }[];
   lowStock: { variantId: number; productId: number; productName: string; color: string; size: string; stockQty: number; threshold: number }[];
@@ -112,11 +117,17 @@ export type Leave = {
 };
 export type Employee = {
   id: number; fullName: string; phone: string; status: "ACTIVE" | "BLOCKED"; hiredAt: string | null; notes: string | null;
-  createdAt: string; schedule: Shift[]; ordersCreated: number; currentLeave: Leave | null;
+  /** Monthly, JOD. Admin only. */
+  salary: number | null; createdAt: string; schedule: Shift[]; ordersCreated: number; currentLeave: Leave | null;
 };
 export type Platform = "FACEBOOK" | "INSTAGRAM";
+export type BudgetType = "DAILY" | "TOTAL";
+/** DAILY: dailyBudget every day it runs (may be open-ended). TOTAL: one budget spread over its days (needs an end). */
 export type Campaign = {
-  id: number; platform: Platform; name: string; startDate: string; endDate: string | null; cost: number;
+  id: number; platform: Platform; name: string; budgetType: BudgetType; dailyBudget: number | null;
+  startDate: string; endDate: string | null; days: number | null;
+  /** null for an open-ended daily campaign. */
+  totalCost: number | null; spentToDate: number;
   messagesCount: number; commentsCount: number; createdAt: string;
   orders: number; delivered: number; deliveredMargin: number; costPerOrder: number | null;
 };
@@ -140,3 +151,36 @@ export type StaffHome = {
   fullName: string; todayWeekday: number; todayShift: Shift | null; schedule: Shift[]; currentLeave: Leave | null;
   notes: StaffNote[]; workload: { pendingPayment: number; preparing: number; shipped: number; myOrdersToday: number };
 };
+
+// ---------- Finance: the cash box ----------
+export type CashKind = "OPENING" | "DEPOSIT" | "WITHDRAWAL" | "EXPENSE" | "SALARY" | "PURCHASE";
+export type CashFlow = {
+  opening: number; deposits: number; ordersIn: number; withdrawals: number; purchases: number; ads: number;
+  salaries: number; expenses: number; totalIn: number; totalOut: number; net: number;
+  settledOrders: number; missingDeliveryCost: number;
+};
+export type FinanceSummary = {
+  from: string; to: string; balance: number; period: CashFlow;
+  expensesByCategory: { category: string; amount: number; count: number }[];
+};
+export type CashEntry = {
+  id: number; kind: CashKind; amount: number; date: string; category: string | null; note: string | null;
+  employeeId: number | null; employeeName: string | null; salaryMonth: string | null;
+  variantId: number | null; productId: number | null; productName: string | null; color: string | null; size: string | null;
+  qty: number | null; unitCost: number | null; createdByName: string | null; createdAt: string;
+};
+/** One line of the statement; amount is signed (+ in, − out). */
+export type CashMovement = {
+  type: CashKind | "ORDER" | "AD"; date: string; amount: number; title: string; detail: string | null;
+  entryId: number | null; orderId: number | null; campaignId: number | null; productId: number | null; employeeId: number | null;
+};
+export type Payroll = {
+  month: string; totalDue: number; totalPaid: number;
+  rows: { employeeId: number; fullName: string; status: string; deleted: boolean; salary: number | null; paid: CashEntry | null }[];
+};
+export const cashKindLabels: Record<CashMovement["type"], string> = {
+  OPENING: "رصيد افتتاحي", DEPOSIT: "إيداع", WITHDRAWAL: "سحب", EXPENSE: "مصروف", SALARY: "راتب",
+  PURCHASE: "شراء بضاعة", ORDER: "طلب", AD: "إعلان",
+};
+/** Suggestions only; the admin may type any other kind of expense. */
+export const EXPENSE_CATEGORIES = ["إيجار", "تغليف", "مواصلات", "كهرباء وماء", "إنترنت واتصالات", "تصوير", "صيانة", "أخرى"];

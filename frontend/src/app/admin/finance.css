@@ -1,0 +1,40 @@
+/* ---------- Finance: cash box, expenses, salaries, purchases ---------- */
+.balance-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  background: var(--wine); color: var(--ivory); border-radius: var(--r-lg); padding: 22px 26px; box-shadow: var(--shadow);
+}
+.balance-card .label { color: var(--wine-ink); font-weight: 600; font-size: var(--fs-sm); }
+.balance-card .value { font-size: 2.2rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.balance-card .value small { font-size: var(--fs-base); color: var(--wine-ink); margin-inline-start: 6px; font-weight: 600; }
+.balance-card.neg .value { color: #ffb4a8; }
+.balance-card .hint { color: var(--wine-ink); font-size: var(--fs-xs); margin-top: 4px; }
+.balance-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.balance-actions .btn { background: transparent; color: var(--ivory); border-color: rgba(251, 249, 247, .35); }
+.balance-actions .btn:hover { background: var(--wine-2); }
+
+.flow { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.flow h3 { margin: 0 0 4px; font-size: var(--fs-md); }
+.flow-in h3 { color: var(--green); }
+.flow-out h3 { color: var(--red); }
+.flow-net {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; font-weight: 800; font-size: var(--fs-md);
+}
+.flow-net .neg { color: var(--red); }
+
+.amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt.in { color: var(--green); }
+.amt.out { color: var(--red); }
+.amt small { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin-inline-start: 3px; }
+
+.month-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.month-pick .input { width: auto; margin: 0; }
+.pay-cell { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.pay-cell .input { width: 100px; margin: 0; min-height: 32px; padding-block: 4px; }
+
+@media (max-width: 900px) {
+  .flow { grid-template-columns: 1fr; }
+  .balance-card { padding: 18px; }
+  .balance-card .value { font-size: 1.8rem; }
+  .pay-cell { justify-content: flex-start; }
+}

@@ -6,7 +6,13 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import com.store.finance.FinanceService;
+import com.store.finance.MoneySql;
+import com.store.order.OrderStatus;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -20,7 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
  * - An order's profit belongs to the day it reached its final state (DELIVERED, RETURNED or REFUSED),
  *   taken from order_status_history. A DELIVERED order that is later RETURNED moves to the return day
  *   and then only counts its delivery fee against the courier cost.
- * - A campaign's cost is spread evenly over its days; a campaign with no end date runs until today.
+ * - A campaign costs its daily budget per day, or its whole budget spread evenly over its days;
+ *   a campaign with no end date runs until today.
+ * - Salaries and other expenses come off the profit on the day they were paid (decided 2026-12-05).
  */
 @Service
 public class DashboardService {
@@ -45,9 +53,11 @@ public class DashboardService {
         """;
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final FinanceService finance;
 
-    public DashboardService(NamedParameterJdbcTemplate jdbc) {
+    public DashboardService(NamedParameterJdbcTemplate jdbc, FinanceService finance) {
         this.jdbc = jdbc;
+        this.finance = finance;
     }
 
     public Dashboard load(LocalDate from, LocalDate to) {
@@ -65,13 +75,13 @@ public class DashboardService {
             .addValue("to", to)
             .addValue("today", today);
 
-        return new Dashboard(from, to, profit(p), orderCounts(p), pipeline(), topModels(p),
-            lowStock(), lowStockTotal());
+        return new Dashboard(from, to, finance.balance(), profit(p, from, to), orderCounts(p), statuses(p), pipeline(),
+            topModels(p), lowStock(), lowStockTotal());
     }
 
     // ---------------------------------------------------------------------
 
-    private Profit profit(MapSqlParameterSource p) {
+    private Profit profit(MapSqlParameterSource p, LocalDate from, LocalDate to) {
         record Settled(long delivered, long returned, long refused, BigDecimal fees, BigDecimal costs, long missing) {}
         Settled s = jdbc.queryForObject(SETTLED + """
             SELECT COUNT(*) FILTER (WHERE status = 'DELIVERED') AS delivered,
@@ -93,25 +103,20 @@ public class DashboardService {
             JOIN settled s ON s.id = i.order_id AND s.status = 'DELIVERED'
             """, p, (rs, i) -> new Items(rs.getBigDecimal("sales"), rs.getBigDecimal("margin"), rs.getLong("pieces")));
 
-        // Each campaign's cost × (days it overlaps the range) / (days it runs). Open campaigns run until today.
+        // Each campaign's cost per day × the days it overlaps the range. Open campaigns run until today.
+        String days = MoneySql.overlapDays("CAST(:from AS DATE)", "CAST(:to AS DATE)");
         record Ads(BigDecimal cost, long campaigns) {}
-        Ads ads = jdbc.queryForObject("""
-            WITH c AS (
-                SELECT cost, start_date, GREATEST(COALESCE(end_date, CAST(:today AS DATE)), start_date) AS end_date
-                FROM ad_campaigns
-            )
-            SELECT COALESCE(SUM(cost
-                       * (LEAST(end_date, CAST(:to AS DATE)) - GREATEST(start_date, CAST(:from AS DATE)) + 1)
-                       / (end_date - start_date + 1)::numeric), 0) AS cost,
-                   COUNT(*) AS campaigns
-            FROM c
-            WHERE start_date <= CAST(:to AS DATE) AND end_date >= CAST(:from AS DATE)
-            """, p, (rs, i) -> new Ads(rs.getBigDecimal("cost"), rs.getLong("campaigns")));
+        Ads ads = jdbc.queryForObject("WITH " + MoneySql.CAMPAIGN_DAYS + " SELECT COALESCE(SUM(d.rate * " + days
+            + "), 0) AS cost, COUNT(*) FILTER (WHERE " + days + " > 0) AS campaigns FROM campaign_days d",
+            p, (rs, i) -> new Ads(rs.getBigDecimal("cost"), rs.getLong("campaigns")));
 
+        BigDecimal[] paid = finance.salariesAndExpenses(from, to);
         BigDecimal adCost = money(ads.cost());
-        BigDecimal net = it.margin().add(s.fees()).subtract(s.costs()).subtract(adCost);
+        BigDecimal net = it.margin().add(s.fees()).subtract(s.costs()).subtract(adCost)
+            .subtract(paid[0]).subtract(paid[1]);
         return new Profit(money(it.sales()), money(it.margin()), money(s.fees()), money(s.costs()), adCost,
-            money(net), it.pieces(), s.delivered(), s.returned(), s.refused(), s.missing(), ads.campaigns());
+            paid[0], paid[1], money(net), it.pieces(), s.delivered(), s.returned(), s.refused(), s.missing(),
+            ads.campaigns());
     }
 
     private OrderCounts orderCounts(MapSqlParameterSource p) {
@@ -126,6 +131,18 @@ public class DashboardService {
               AND created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
             """, p, (rs, i) -> new OrderCounts(rs.getLong("created"), rs.getLong("cancelled"),
                 rs.getLong("open"), rs.getLong("settled")));
+    }
+
+    private List<StatusCount> statuses(MapSqlParameterSource p) {
+        Map<String, Long> n = new HashMap<>();
+        jdbc.query("""
+            SELECT status, COUNT(*) AS n FROM orders
+            WHERE deleted_at IS NULL
+              AND created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
+              AND created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
+            GROUP BY status
+            """, p, rs -> { n.put(rs.getString("status"), rs.getLong("n")); });
+        return Arrays.stream(OrderStatus.values()).map(st -> new StatusCount(st.name(), n.getOrDefault(st.name(), 0L))).toList();
     }
 
     private Pipeline pipeline() {

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, json } from "@/lib/api";
-import { type Employee, type Leave, WEEK, decisionLabels, decisionTone } from "@/lib/types";
-import { dateOnly, dayRange, hhmm } from "@/lib/format";
+import { type CashEntry, type Employee, type Leave, WEEK, decisionLabels, decisionTone } from "@/lib/types";
+import { dateOnly, dayRange, hhmm, money, priceError, shortDate, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
 
 type DayRow = { on: boolean; start: string; end: string };
@@ -28,26 +28,29 @@ export default function EmployeePage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [info, setInfo] = useState({ fullName: "", phone: "", hiredAt: "", notes: "" });
+  const [info, setInfo] = useState({ fullName: "", phone: "", hiredAt: "", salary: "", notes: "" });
+  const [salaries, setSalaries] = useState<CashEntry[]>([]);
   const [password, setPassword] = useState("");
   const [days, setDays] = useState<Record<number, DayRow>>({});
   const [newLeave, setNewLeave] = useState({ fromDate: "", toDate: "", reason: "" });
 
   const show = useCallback((x: Employee) => {
     setE(x);
-    setInfo({ fullName: x.fullName, phone: x.phone, hiredAt: x.hiredAt ?? "", notes: x.notes ?? "" });
+    setInfo({ fullName: x.fullName, phone: x.phone, hiredAt: x.hiredAt ?? "", salary: x.salary === null ? "" : String(x.salary), notes: x.notes ?? "" });
     setDays(toRows(x));
   }, []);
 
   const load = useCallback(async () => {
     show(await api<Employee>(`admin/employees/${id}`));
     setLeave(await api<Leave[]>(`admin/leave?employeeId=${id}`));
+    setSalaries(await api<CashEntry[]>(`admin/finance/entries?kind=SALARY&employeeId=${id}`));
   }, [id, show]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api<Employee>(`admin/employees/${id}`), api<Leave[]>(`admin/leave?employeeId=${id}`)])
-      .then(([x, l]) => { if (active) { show(x); setLeave(l); } })
+    Promise.all([api<Employee>(`admin/employees/${id}`), api<Leave[]>(`admin/leave?employeeId=${id}`),
+      api<CashEntry[]>(`admin/finance/entries?kind=SALARY&employeeId=${id}`)])
+      .then(([x, l, p]) => { if (active) { show(x); setLeave(l); setSalaries(p); } })
       .catch((err) => { if (active) setError((err as Error).message); });
     return () => { active = false; };
   }, [id, show]);
@@ -66,9 +69,13 @@ export default function EmployeePage() {
     ) : <div className="loading">جارٍ التحميل...</div>;
   }
 
-  const saveInfo = () => run(() => api(`admin/employees/${id}`, {
-    method: "PUT", ...json({ ...info, hiredAt: info.hiredAt || null }),
-  }), "تم حفظ البيانات");
+  const saveInfo = () => {
+    const bad = info.salary.trim() && priceError("الراتب", info.salary);
+    if (bad) { setMsg(""); setError(bad); return; }
+    run(() => api(`admin/employees/${id}`, {
+      method: "PUT", ...json({ ...info, hiredAt: info.hiredAt || null, salary: toNum(info.salary) }),
+    }), "تم حفظ البيانات");
+  };
 
   const toggleBlock = () => {
     const blocking = e.status === "ACTIVE";
@@ -132,6 +139,7 @@ export default function EmployeePage() {
           <div className="muted">
             <span className={e.status === "ACTIVE" ? "pill pill-green" : "pill pill-red"}>{e.status === "ACTIVE" ? "نشط" : "موقوف"}</span>
             {" · "}{e.ordersCreated} طلب أدخله{e.hiredAt && <> · منذ {dateOnly(e.hiredAt)}</>}
+            {" · "}{e.salary === null ? "الراتب غير محدد" : <>الراتب <b>{money(e.salary)}</b> د.أ شهرياً</>}
           </div>
         </div>
       </div>
@@ -146,6 +154,7 @@ export default function EmployeePage() {
             <label className="field">الاسم<input className="input" value={info.fullName} onChange={(x) => setInfo({ ...info, fullName: x.target.value })} /></label>
             <label className="field">رقم الهاتف <span className="opt">(للدخول)</span><input className="input" value={info.phone} onChange={(x) => setInfo({ ...info, phone: x.target.value })} inputMode="tel" dir="ltr" /></label>
             <label className="field">تاريخ التعيين<input className="input" type="date" dir="ltr" value={info.hiredAt} onChange={(x) => setInfo({ ...info, hiredAt: x.target.value })} /></label>
+            <label className="field">الراتب الشهري (د.أ)<input className="input" value={info.salary} onChange={(x) => setInfo({ ...info, salary: x.target.value })} inputMode="decimal" dir="ltr" placeholder="0.00" /></label>
             <label className="field wide">ملاحظات<input className="input" value={info.notes} onChange={(x) => setInfo({ ...info, notes: x.target.value })} /></label>
           </div>
           <div className="form-actions"><button className="btn btn-primary" disabled={busy} onClick={saveInfo}>حفظ البيانات</button></div>
@@ -198,6 +207,30 @@ export default function EmployeePage() {
           })}
         </div>
         <div className="form-actions"><button className="btn btn-primary" disabled={busy} onClick={saveSchedule}>حفظ الدوام</button></div>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h2>الرواتب المصروفة</h2>
+          <Link href="/admin/finance/salaries" className="link">صرف الرواتب</Link>
+        </div>
+        {salaries.length === 0 ? <p className="muted">لم يُصرف أي راتب بعد.</p> : (
+          <div className="table-wrap">
+            <table className="table stack">
+              <thead><tr><th>عن شهر</th><th>المبلغ</th><th>تاريخ الصرف</th><th>ملاحظة</th></tr></thead>
+              <tbody>
+                {salaries.map((p) => (
+                  <tr key={p.id} className="row">
+                    <td className="full"><b>{p.salaryMonth && new Date(`${p.salaryMonth}T12:00:00`).toLocaleDateString("ar-JO", { month: "long", year: "numeric" })}</b></td>
+                    <td data-label="المبلغ"><span className="num">{money(p.amount)}</span> <small className="muted">د.أ</small></td>
+                    <td data-label="تاريخ الصرف">{shortDate(p.date)}</td>
+                    <td data-label="ملاحظة">{p.note ?? <span className="muted">—</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="card">

@@ -6,25 +6,18 @@ import { api } from "@/lib/api";
 import type { DashboardData } from "@/lib/types";
 import StatCard from "@/components/StatCard";
 import { ColorName, SizeTag, Stock } from "@/components/Garment";
-import { ammanToday, minusDays, num, rangeFor, type Preset } from "@/lib/dashboard";
-
-const presets: { id: Preset; label: string }[] = [
-  { id: "today", label: "اليوم" },
-  { id: "7", label: "آخر 7 أيام" },
-  { id: "30", label: "آخر 30 يوماً" },
-  { id: "custom", label: "مدة مخصصة" },
-];
+import { num } from "@/lib/dashboard";
+import RangeBar, { useRange } from "@/components/RangeBar";
+import Icon from "@/components/Icon";
+import { statusLabels, statusTone } from "@/lib/types";
 
 export default function DashboardView() {
-  const [preset, setPreset] = useState<Preset>("7");
-  const [from, setFrom] = useState(() => minusDays(ammanToday(), 6));
-  const [to, setTo] = useState(ammanToday);
+  const period = useRange("7");
   const [data, setData] = useState<DashboardData | null>(null);
   const [doneKey, setDoneKey] = useState("");
   const [error, setError] = useState("");
 
-  const range = rangeFor(preset, from, to);
-  const key = range ? range.join("_") : "";
+  const key = period.key;
   const loading = Boolean(key) && key !== doneKey;
 
   useEffect(() => {
@@ -38,43 +31,25 @@ export default function DashboardView() {
     return () => { live = false; };
   }, [key]);
 
-  const pick = (p: Preset) => {
-    if (p === "custom" && range) { setFrom(range[0]); setTo(range[1]); }
-    setPreset(p);
-  };
-
   const p = data?.profit;
   const max = Math.max(1, ...(data?.topModels.map((m) => m.qty) ?? [1]));
 
   return (
     <>
-      <div className="range-bar">
-        <div className="segmented" role="group" aria-label="المدة">
-          {presets.map((x) => (
-            <button key={x.id} type="button" aria-pressed={preset === x.id}
-                    className={preset === x.id ? "seg seg-on" : "seg"} onClick={() => pick(x.id)}>
-              {x.label}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" && (
-          <div className="filters">
-            <label className="date-filter">من<input className="input" type="date" dir="ltr" value={from} max={to}
-                   onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="date-filter">إلى<input className="input" type="date" dir="ltr" value={to} min={from}
-                   onChange={(e) => setTo(e.target.value)} /></label>
-          </div>
-        )}
-        {loading && data && <span className="muted range-note">جارٍ التحديث...</span>}
-      </div>
+      <RangeBar r={period} presets={["today", "7", "30", "month", "custom"]} busy={loading && Boolean(data)} />
 
       {error && <div className="error" role="alert">{error}</div>}
-      {!range && <div className="notice">اختر تاريخ بداية قبل تاريخ النهاية.</div>}
 
       {!data || !p ? (
         !error && <div className="card"><div className="loading">جارٍ التحميل...</div></div>
       ) : (
         <div className={loading ? "dash dash-busy" : "dash"}>
+          <Link href="/admin/finance" className={data.cashBalance < 0 ? "cashbox cashbox-neg" : "cashbox"}>
+            <Icon name="wallet" size={22} />
+            <span className="cashbox-label">رصيد الصندوق الآن<small>كل ما دخل وخرج حتى اليوم، أياً كانت المدة</small></span>
+            <b dir="ltr">{num(data.cashBalance)}<small>د.أ</small></b>
+          </Link>
+
           <div className="ledger">
             <StatCard label="الطلبات الجديدة" value={num(data.orders.created)}
                       hint={data.orders.cancelled ? `${data.orders.cancelled} ملغى منها` : "طلبات أُنشئت في المدة"} />
@@ -83,7 +58,7 @@ export default function DashboardView() {
             <StatCard label="تكلفة الإعلانات" value={num(p.adCost)} unit="د.أ"
                       hint={p.activeCampaigns ? `${p.activeCampaigns} حملة في المدة` : "لا حملات في المدة"} />
             <StatCard label="صافي الربح" value={num(p.netProfit)} unit="د.أ"
-                      hint="بعد الجملة والإعلانات والتوصيل" highlight />
+                      hint="بعد الجملة والتوصيل والإعلانات والرواتب والمصاريف" highlight />
           </div>
 
           <div className="pipeline">
@@ -100,7 +75,9 @@ export default function DashboardView() {
                 <Line label="ربح القطع المسلَّمة" hint="سعر البيع ناقص سعر الجملة" v={p.itemsMargin} />
                 <Line label="رسوم التوصيل المحصّلة" hint={settledHint(p)} v={p.deliveryFees} />
                 <Line label="تكلفة المندوب" v={-p.deliveryCosts} />
-                <Line label="الإعلانات" hint="موزّعة على أيام كل حملة" v={-p.adCost} />
+                <Line label="الإعلانات" hint="حسب أيام كل حملة في المدة" v={-p.adCost} />
+                <Line label="الرواتب" hint="المصروفة في المدة" v={-p.salaries} />
+                <Line label="مصاريف أخرى" hint="إيجار، تغليف، ..." v={-p.expenses} />
                 <Line label="صافي الربح" v={p.netProfit} total />
               </dl>
               {p.missingDeliveryCost > 0 && (
@@ -110,19 +87,21 @@ export default function DashboardView() {
               )}
             </section>
 
-            <section className="card">
-              <div className="card-head"><h2>القطع المباعة لكل موديل</h2></div>
-              {data.topModels.length === 0 ? (
-                <p className="muted">لا طلبات مُسلَّمة في هذه المدة.</p>
-              ) : data.topModels.map((m) => (
-                <div className="bar-row" key={m.productId}>
-                  <Link href={`/admin/products/${m.productId}`} className="bar-name">{m.name}</Link>
-                  <div className="bar-track"><div className="bar-fill" style={{ width: `${(m.qty / max) * 100}%` }} /></div>
-                  <b>{m.qty}</b>
-                </div>
-              ))}
-            </section>
+            <StatusChart statuses={data.statuses} total={data.orders.created} />
           </div>
+
+          <section className="card">
+            <div className="card-head"><h2>القطع المباعة لكل موديل</h2></div>
+            {data.topModels.length === 0 ? (
+              <p className="muted">لا طلبات مُسلَّمة في هذه المدة.</p>
+            ) : data.topModels.map((m) => (
+              <div className="bar-row" key={m.productId}>
+                <Link href={`/admin/products/${m.productId}`} className="bar-name">{m.name}</Link>
+                <div className="bar-track"><div className="bar-fill" style={{ width: `${(m.qty / max) * 100}%` }} /></div>
+                <b>{m.qty}</b>
+              </div>
+            ))}
+          </section>
 
           <section className="card">
             <div className="card-head">
@@ -152,6 +131,34 @@ export default function DashboardView() {
         </div>
       )}
     </>
+  );
+}
+
+/** Orders created in the range by where they are now. One hue: the label names the status, the bar shows how many. */
+function StatusChart({ statuses, total }: { statuses: DashboardData["statuses"]; total: number }) {
+  const max = Math.max(1, ...statuses.map((x) => x.count));
+  return (
+    <section className="card">
+      <div className="card-head"><h2>حالة الطلبات</h2><span className="muted">{total} طلب أُنشئ في المدة</span></div>
+      {total === 0 ? <p className="muted">لا طلبات في هذه المدة.</p> : (
+        <ul className="status-chart" aria-label="عدد الطلبات حسب الحالة">
+            {statuses.map((x) => {
+              const pct = Math.round((x.count / total) * 100);
+              const tip = `${statusLabels[x.status]}: ${x.count} طلب (${pct}٪)`;
+              return (
+                <li key={x.status} className={x.count === 0 ? "zero" : undefined} title={tip}>
+                  <span className="status-name"><span className={`pill ${statusTone[x.status]}`}>{statusLabels[x.status]}</span></span>
+                  <span className="bar-track" aria-hidden="true">
+                    <span className="bar-fill" style={{ width: `${(x.count / max) * 100}%` }} />
+                  </span>
+                  <b>{x.count}</b>
+                  <span className="muted pct">{pct}٪</span>
+                </li>
+              );
+            })}
+        </ul>
+      )}
+    </section>
   );
 }
 

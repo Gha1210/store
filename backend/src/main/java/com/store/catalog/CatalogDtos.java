@@ -49,7 +49,8 @@ public final class CatalogDtos {
                                  @NotBlank @Size(max = 20) String size,
                                  @Size(max = 60) String sku,
                                  @Min(0) @Max(100000) Integer initialQty,
-                                 @Min(0) @Max(10000) Integer lowStockThreshold) {}
+                                 @Min(0) @Max(10000) Integer lowStockThreshold,
+                                 Boolean chargeCash) {}   // first stock is a purchase from the cash box unless false
 
     public record VariantUpdateRequest(@NotBlank @Size(max = 40) String color,
                                        @NotBlank @Size(max = 20) String size,
@@ -63,5 +64,6 @@ public final class CatalogDtos {
 
     public record StockAdjustRequest(@NotNull @Min(-100000) @Max(100000) Integer delta,
                                      @NotNull StockReason reason,
-                                     @Size(max = 500) String note) {}
+                                     @Size(max = 500) String note,
+                                     Boolean chargeCash) {}   // RESTOCK is a purchase from the cash box unless false
 }

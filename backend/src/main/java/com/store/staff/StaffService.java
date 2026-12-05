@@ -54,7 +54,7 @@ public class StaffService {
 
     public Employee get(Long id) {
         return jdbc.query("""
-            SELECT u.id, u.full_name, u.phone, u.status, u.created_at, p.hired_at, p.notes,
+            SELECT u.id, u.full_name, u.phone, u.status, u.created_at, p.hired_at, p.notes, p.salary,
                    (SELECT COUNT(*) FROM orders o WHERE o.created_by = u.id AND o.deleted_at IS NULL) AS orders_created
             FROM users u LEFT JOIN employee_profiles p ON p.user_id = u.id
             WHERE u.id = :id AND u.role = 'EMPLOYEE' AND u.deleted_at IS NULL
@@ -62,7 +62,7 @@ public class StaffService {
                 if (!rs.next()) throw notFound();
                 return new Employee(rs.getLong("id"), rs.getString("full_name"), rs.getString("phone"),
                     rs.getString("status"), rs.getObject("hired_at", LocalDate.class), rs.getString("notes"),
-                    rs.getTimestamp("created_at").toInstant(), schedule(id), rs.getLong("orders_created"),
+                    rs.getBigDecimal("salary"), rs.getTimestamp("created_at").toInstant(), schedule(id), rs.getLong("orders_created"),
                     currentLeave(id));
             });
     }
@@ -75,9 +75,9 @@ public class StaffService {
             RETURNING id
             """, new MapSqlParameterSource().addValue("name", r.fullName().trim()).addValue("phone", phone)
             .addValue("hash", encoder.encode(r.password())), Long.class);
-        jdbc.update("INSERT INTO employee_profiles (user_id, hired_at, notes) VALUES (:id, :hired, :notes)",
+        jdbc.update("INSERT INTO employee_profiles (user_id, hired_at, notes, salary) VALUES (:id, :hired, :notes, :salary)",
             new MapSqlParameterSource().addValue("id", id).addValue("hired", r.hiredAt())
-                .addValue("notes", blankToNull(r.notes())));
+                .addValue("notes", blankToNull(r.notes())).addValue("salary", r.salary()));
         audit.record(admin.id(), "EMPLOYEE_CREATED", "user", id, Map.of("name", r.fullName().trim(), "phone", phone));
         return get(id);
     }
@@ -89,11 +89,13 @@ public class StaffService {
         jdbc.update("UPDATE users SET full_name = :name, phone = :phone WHERE id = :id",
             new MapSqlParameterSource().addValue("name", r.fullName().trim()).addValue("phone", phone).addValue("id", id));
         jdbc.update("""
-            INSERT INTO employee_profiles (user_id, hired_at, notes) VALUES (:id, :hired, :notes)
-            ON CONFLICT (user_id) DO UPDATE SET hired_at = EXCLUDED.hired_at, notes = EXCLUDED.notes
+            INSERT INTO employee_profiles (user_id, hired_at, notes, salary) VALUES (:id, :hired, :notes, :salary)
+            ON CONFLICT (user_id) DO UPDATE SET hired_at = EXCLUDED.hired_at, notes = EXCLUDED.notes, salary = EXCLUDED.salary
             """, new MapSqlParameterSource().addValue("id", id).addValue("hired", r.hiredAt())
-            .addValue("notes", blankToNull(r.notes())));
-        audit.record(admin.id(), "EMPLOYEE_UPDATED", "user", id, Map.of("name", r.fullName().trim(), "phone", phone));
+            .addValue("notes", blankToNull(r.notes())).addValue("salary", r.salary()));
+        var details = new HashMap<String, Object>(Map.of("name", r.fullName().trim(), "phone", phone));
+        if (r.salary() != null) details.put("salary", r.salary());
+        audit.record(admin.id(), "EMPLOYEE_UPDATED", "user", id, details);
         return get(id);
     }
 

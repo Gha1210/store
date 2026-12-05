@@ -11,8 +11,10 @@ public final class DashboardDtos {
     public record Dashboard(
         LocalDate from,
         LocalDate to,
+        BigDecimal cashBalance,      // the cash box right now (see FinanceService)
         Profit profit,
         OrderCounts orders,
+        List<StatusCount> statuses,
         Pipeline pipeline,
         List<TopModel> topModels,
         List<LowStockRow> lowStock,
@@ -20,14 +22,16 @@ public final class DashboardDtos {
 
     /**
      * Orders that reached their final state (DELIVERED / RETURNED / REFUSED) inside the range.
-     * netProfit = itemsMargin + deliveryFees - deliveryCosts - adCost.
+     * netProfit = itemsMargin + deliveryFees - deliveryCosts - adCost - salaries - expenses.
      */
     public record Profit(
         BigDecimal sales,            // sale value of pieces in delivered orders
         BigDecimal itemsMargin,      // Σ (sale - wholesale) × qty, delivered only
         BigDecimal deliveryFees,     // fee charged on delivered + returned + refused
         BigDecimal deliveryCosts,    // courier cost on the same orders
-        BigDecimal adCost,           // campaign cost spread over the campaign's days
+        BigDecimal adCost,           // campaign spend per day (daily budget, or whole budget spread over its days)
+        BigDecimal salaries,         // salaries paid inside the range
+        BigDecimal expenses,         // other expenses paid inside the range (rent, packaging, ...)
         BigDecimal netProfit,
         long piecesSold,
         long delivered,
@@ -38,6 +42,9 @@ public final class DashboardDtos {
 
     /** Orders created inside the range, by their current status. */
     public record OrderCounts(long created, long cancelled, long open, long settled) {}
+
+    /** Orders created inside the range, counted by their current status (all seven, zeros included). */
+    public record StatusCount(String status, long count) {}
 
     /** Right now, regardless of the range: what still needs someone to act on it. */
     public record Pipeline(long pendingPayment, long preparing, long shipped, long pendingDeletes) {}

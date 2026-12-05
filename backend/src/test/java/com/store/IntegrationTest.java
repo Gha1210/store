@@ -65,7 +65,7 @@ public abstract class IntegrationTest {
             TRUNCATE users, employee_profiles, work_schedules, leave_requests, products, product_images,
                      product_variants, stock_movements, orders, order_items, order_status_history,
                      approval_requests, ad_campaigns, announcements, audit_logs, reviews, complaints,
-                     order_day_counters
+                     order_day_counters, cash_entries
             RESTART IDENTITY CASCADE
             """);
         db.update("UPDATE app_settings SET value = '0.00' WHERE key = 'delivery_fee'");

@@ -1,6 +1,6 @@
 // Date ranges and number formatting for the admin dashboard. Kept free of React so they can be unit-tested.
 
-export type Preset = "today" | "7" | "30" | "custom";
+export type Preset = "today" | "7" | "30" | "month" | "custom";
 
 /** A date in Amman as YYYY-MM-DD (today by default). */
 export const ammanToday = (now: Date = new Date()) =>
@@ -24,5 +24,6 @@ export function rangeFor(preset: Preset, from: string, to: string, today: string
   if (preset === "today") return [today, today];
   if (preset === "7") return [minusDays(today, 6), today];
   if (preset === "30") return [minusDays(today, 29), today];
+  if (preset === "month") return [`${today.slice(0, 8)}01`, today];
   return from && to && from <= to ? [from, to] : null;
 }
