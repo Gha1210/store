@@ -46,9 +46,16 @@ class AuthIT extends IntegrationTest {
     }
 
     @Test
-    void blockedUserCannotLogIn() throws Exception {
+    void blockedUserCannotLogInAndIsToldWhyOnlyWithTheRightPassword() throws Exception {
         db.update("UPDATE users SET status = 'BLOCKED' WHERE id = ?", staffId);
-        assertThat(login(STAFF_PHONE, PASSWORD).status()).isEqualTo(401);
+        Res right = login(STAFF_PHONE, PASSWORD);
+        assertThat(right.status()).isEqualTo(403);
+        assertThat(right.error()).contains("موقوف");
+        assertThat(right.body().has("token")).isFalse();
+
+        Res wrong = login(STAFF_PHONE, "nope");
+        assertThat(wrong.status()).isEqualTo(401);
+        assertThat(wrong.error()).doesNotContain("موقوف");
     }
 
     @Test

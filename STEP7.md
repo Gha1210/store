@@ -5,6 +5,9 @@
   `/staff`. An employee who opens an `/admin` address is sent back to `/staff`, and the admin is sent the other way.
 - An employee you add under **الموظفون والدوام** can log in straight away with the phone and password you set.
   Blocking or deleting them stops their access on their next click.
+- A blocked employee who types the right password is told their account is blocked and to contact the admin.
+  A wrong password still gets the usual "wrong phone or password", so nobody can find out which numbers
+  have accounts. Unknown numbers take as long to answer as known ones, for the same reason.
 
 ## Run
 No database change in this step. Restart the backend (Ctrl+C, then the same export lines as before, see AUTH.md).

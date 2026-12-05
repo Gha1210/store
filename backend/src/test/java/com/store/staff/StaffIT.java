@@ -83,7 +83,7 @@ class StaffIT extends IntegrationTest {
         String t = token(STAFF_PHONE);
         adminPost("/api/admin/employees/" + staffId + "/status", Map.of("status", "BLOCKED"));
         assertThat(send(get("/api/auth/me"), null, t).status()).isEqualTo(401);
-        assertThat(login(STAFF_PHONE, PASSWORD).status()).isEqualTo(401);
+        assertThat(login(STAFF_PHONE, PASSWORD).status()).isEqualTo(403);   // "your account is blocked"
         adminPost("/api/admin/employees/" + staffId + "/status", Map.of("status", "ACTIVE"));
         assertThat(login(STAFF_PHONE, PASSWORD).status()).isEqualTo(200);
         assertThat(adminPost("/api/admin/employees/" + staffId + "/status", Map.of("status", "DISABLED")).status())

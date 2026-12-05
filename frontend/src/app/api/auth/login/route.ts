@@ -14,6 +14,11 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "تعذر الاتصال بالخادم" }, { status: 502 });
   }
+  if (res.status === 403) {
+    // right password, blocked account: show the backend's "ask the admin" message
+    const err = await res.json().catch(() => ({}));
+    return NextResponse.json({ error: err.error ?? "حسابك موقوف حالياً. تواصل مع المدير." }, { status: 403 });
+  }
   if (!res.ok) {
     return NextResponse.json({ error: "رقم الهاتف أو كلمة السر غير صحيحة" }, { status: 401 });
   }
