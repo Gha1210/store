@@ -45,3 +45,15 @@
   .decision-actions { width: 100%; }
   .decision-note { flex: 1 1 100%; width: auto; }
 }
+
+/* ---------- Step 7: employee area ---------- */
+.staff-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.staff-notes li { border-inline-start: 3px solid var(--accent); padding-block: 2px; padding-inline-start: 12px; }
+.staff-notes p { margin: 0 0 4px; }
+.week-view { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.week-view li {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.week-view li.today { border-color: var(--accent); background: var(--accent-wash); }
+.week-view li.off { color: var(--muted); }

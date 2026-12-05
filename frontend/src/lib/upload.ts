@@ -28,11 +28,14 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-/** Uploads one image from the PC or phone and returns its public URL. */
-export async function uploadImage(file: File): Promise<string> {
+/**
+ * Uploads one image from the PC or phone and returns its public URL.
+ * `area` picks the endpoint: admins upload product photos, staff upload CliQ transfer proofs.
+ */
+export async function uploadImage(file: File, area: "admin" | "staff" = "admin"): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("الملف ليس صورة");
   const form = new FormData();
   form.append("file", await shrink(file), "photo.jpg");
-  const res = await api<{ url: string }>("admin/uploads/images", { method: "POST", body: form });
+  const res = await api<{ url: string }>(`${area}/uploads/images`, { method: "POST", body: form });
   return res.url;
 }

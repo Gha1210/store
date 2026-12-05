@@ -18,8 +18,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "رقم الهاتف أو كلمة السر غير صحيحة" }, { status: 401 });
   }
   const data = await res.json();
-  if (data.role !== "ADMIN") {
-    return NextResponse.json({ error: "هذه اللوحة للإدارة فقط" }, { status: 403 });
+  // Admins and employees share this page; customers will log in on the storefront (Step 8).
+  if (data.role !== "ADMIN" && data.role !== "EMPLOYEE") {
+    return NextResponse.json({ error: "هذه اللوحة لفريق المتجر فقط" }, { status: 403 });
   }
   const out = NextResponse.json({ fullName: data.fullName, role: data.role });
   out.cookies.set(TOKEN_COOKIE, data.token, {

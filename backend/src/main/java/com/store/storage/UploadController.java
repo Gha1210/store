@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Admin uploads one image file and gets back its public URL. The URL is then saved through the
+ * Uploads one image file and gets back its public URL. The URL is then saved through the
  * normal product image endpoints, so the catalog code does not change.
  */
 @RestController
@@ -30,6 +30,16 @@ public class UploadController {
 
     @PostMapping("/api/admin/uploads/images")
     public Map<String, String> upload(@RequestParam("file") MultipartFile file) throws IOException {
+        return save(file, "products");
+    }
+
+    /** Staff upload CliQ transfer screenshots for the orders they handle. */
+    @PostMapping("/api/staff/uploads/images")
+    public Map<String, String> uploadProof(@RequestParam("file") MultipartFile file) throws IOException {
+        return save(file, "proofs");
+    }
+
+    private Map<String, String> save(MultipartFile file, String folder) throws IOException {
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "الملف فارغ");
         }
@@ -39,7 +49,7 @@ public class UploadController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "نوع الصورة غير مدعوم (JPG أو PNG أو WEBP فقط)");
         }
         LocalDate d = LocalDate.now();
-        String path = "products/%d/%02d/%s.%s".formatted(d.getYear(), d.getMonthValue(), UUID.randomUUID(), ext);
+        String path = "%s/%d/%02d/%s.%s".formatted(folder, d.getYear(), d.getMonthValue(), UUID.randomUUID(), ext);
         try {
             return Map.of("url", storage.save(path, bytes, "image/" + (ext.equals("jpg") ? "jpeg" : ext)));
         } catch (RuntimeException e) {

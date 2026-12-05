@@ -16,10 +16,12 @@ const PAGE = 100;
 /** Every order that is still being prepared (not shipped yet), one label per page, oldest first. */
 export default async function PrintNewOrders() {
   const session = await getSession();
-  if (!session || session.role !== "ADMIN") redirect("/login");
+  if (!session || (session.role !== "ADMIN" && session.role !== "EMPLOYEE")) redirect("/login");
+  // Packing is shared work: both roles print. The staff API answers both and never carries costs.
+  const area = session.role === "ADMIN" ? "admin" : "staff";
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   const get = async <T,>(path: string): Promise<T> => {
-    const res = await fetch(`${BACKEND_URL}/api/admin/${path}`, {
+    const res = await fetch(`${BACKEND_URL}/api/staff/${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -41,7 +43,7 @@ export default async function PrintNewOrders() {
     <div className="label-screen">
       <div className="label-toolbar">
         {orders.length > 0 && <AutoPrint />}
-        <Link className="btn" href="/admin/orders">رجوع للطلبات</Link>
+        <Link className="btn" href={`/${area}/orders`}>رجوع للطلبات</Link>
         <p className="muted">
           {orders.length === 0
             ? "لا توجد طلبات قيد التجهيز للطباعة."

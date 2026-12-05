@@ -6,7 +6,7 @@ export default function NotFound() {
     <main className="not-found">
       <h1>الصفحة غير موجودة</h1>
       <p className="muted">ربما حُذف هذا الطلب أو الموديل، أو الرابط غير صحيح.</p>
-      <p><Link href="/admin" className="btn">العودة إلى لوحة التحكم</Link></p>
+      <p><Link href="/" className="btn">العودة إلى الصفحة الرئيسية</Link></p>
     </main>
   );
 }

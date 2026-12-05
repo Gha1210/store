@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { homeFor } from "@/lib/session-shared";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function LoginPage() {
         setError(data.error ?? "تعذر تسجيل الدخول");
         return;
       }
-      router.push("/admin");
+      router.push(homeFor(data.role));
       router.refresh();
     } catch {
       setError("تعذر الاتصال بالخادم");

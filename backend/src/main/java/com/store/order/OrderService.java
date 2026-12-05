@@ -151,9 +151,19 @@ public class OrderService {
 
     /** Delete requests; orderId narrows to one order. Admin-only data (who asked, why). */
     public List<ApprovalDto> approvals(String status, Long orderId) {
+        return approvals(status, orderId, null);
+    }
+
+    /** Delete requests one employee filed, newest first (their own "my requests" list). */
+    public List<ApprovalDto> requestsBy(Long userId) {
+        return approvals(null, null, userId).stream().limit(20).toList();
+    }
+
+    private List<ApprovalDto> approvals(String status, Long orderId, Long requestedBy) {
         var params = new MapSqlParameterSource()
             .addValue("status", blankToNull(status), Types.VARCHAR)
-            .addValue("orderId", orderId, Types.BIGINT);
+            .addValue("orderId", orderId, Types.BIGINT)
+            .addValue("requestedBy", requestedBy, Types.BIGINT);
         return jdbc.query("""
             SELECT a.*, o.order_no, r.full_name AS requested_by_name, d.full_name AS decided_by_name
             FROM approval_requests a
@@ -162,6 +172,7 @@ public class OrderService {
             LEFT JOIN users d ON d.id = a.decided_by
             WHERE (CAST(:status AS TEXT) IS NULL OR a.status = CAST(:status AS TEXT))
               AND (CAST(:orderId AS BIGINT) IS NULL OR a.order_id = CAST(:orderId AS BIGINT))
+              AND (CAST(:requestedBy AS BIGINT) IS NULL OR a.requested_by = CAST(:requestedBy AS BIGINT))
             ORDER BY a.created_at DESC, a.id DESC
             LIMIT 200
             """, params, (rs, n) -> new ApprovalDto(
@@ -395,6 +406,10 @@ public class OrderService {
     @Transactional
     public OrderDetail changePayment(Long id, PaymentRequest r, AuthUser actor) {
         OrderRow o = findOrder(id, true);
+        // owner's rule: staff may confirm a payment, only the admin can take a confirmation back
+        if (actor.role() != Role.ADMIN && o.paymentStatus == PaymentStatus.PAID && r.paymentStatus() != PaymentStatus.PAID) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "التراجع عن تأكيد الدفع للمدير فقط");
+        }
         if (o.paymentMethod == PaymentMethod.COD && r.paymentStatus() == PaymentStatus.AWAITING_TRANSFER) {
             throw bad("\"بانتظار التحويل\" خاص بطلبات كليك");
         }
@@ -431,6 +446,15 @@ public class OrderService {
             .addValue("cost", r.deliveryCost() == null ? null : r.deliveryCost().setScale(2, RoundingMode.HALF_UP),
                 Types.NUMERIC)
             .addValue("id", id));
+        return get(id);
+    }
+
+    /** Staff version of the delivery card: courier notes only. delivery_cost feeds the profit, so it stays admin-only. */
+    @Transactional
+    public OrderDetail changeDeliveryNotes(Long id, String notes, AuthUser actor) {
+        findOrder(id, true);
+        jdbc.update("UPDATE orders SET delivery_notes = :notes, updated_at = now() WHERE id = :id",
+            new MapSqlParameterSource().addValue("notes", blankToNull(notes), Types.VARCHAR).addValue("id", id));
         return get(id);
     }
 

@@ -8,10 +8,12 @@ import "./staff.css";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
-  if (!session || session.role !== "ADMIN") redirect("/login");
+  if (!session) redirect("/login");
+  if (session.role === "EMPLOYEE") redirect("/staff");
+  if (session.role !== "ADMIN") redirect("/login");
   return (
     <div className="shell">
-      <Sidebar name={session.fullName} />
+      <Sidebar name={session.fullName} area="admin" />
       <main className="main">{children}</main>
     </div>
   );

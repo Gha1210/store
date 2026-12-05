@@ -22,6 +22,9 @@ What is covered (`backend/src/test/java/com/store/`):
   stock back exactly once, CliQ payment flow, employee delete requests and admin approval, list filters.
 - `staff/StaffIT`, `ads/CampaignIT`, `notes/NoteIT`, `settings/SettingsIT`: employee accounts, blocking,
   schedules, leave rules, campaign stats and delete rule, notes with a hide date, settings and password change.
+- `staff/StaffAreaIT`: the employee API never carries wholesale prices or costs, orders entered by staff are
+  marked as theirs, status and payment rules for staff (only the admin undoes a payment), courier notes vs cost,
+  delete requests and their answers, leave requests and withdrawing them, the home screen.
 - `dashboard/DashboardIT`: the profit formula, profit on the delivery/return day, Amman midnight, ad cost spread
   over campaign days, open campaigns, top models, low stock, pipeline.
 

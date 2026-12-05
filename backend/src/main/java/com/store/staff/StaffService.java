@@ -204,6 +204,50 @@ public class StaffService {
         return leaveById(id);
     }
 
+    /** The employee's own leave, newest first. */
+    public List<LeaveDto> myLeave(Long employeeId) {
+        return jdbc.query(LEAVE_SELECT + """
+            WHERE l.employee_id = :e ORDER BY (l.status = 'PENDING') DESC, l.from_date DESC, l.id DESC LIMIT 50
+            """, new MapSqlParameterSource("e", employeeId), this::leaveRow);
+    }
+
+    /** An employee withdraws their own request while it still waits; decided leave is the admin's to change. */
+    @Transactional
+    public void cancelLeave(Long employeeId, Long leaveId) {
+        var row = jdbc.query("SELECT employee_id, status FROM leave_requests WHERE id = :id FOR UPDATE",
+            new MapSqlParameterSource("id", leaveId), (rs, i) -> new Object[] {rs.getLong(1), rs.getString(2)});
+        if (row.isEmpty() || !employeeId.equals(row.get(0)[0])) throw notFound("طلب الإجازة غير موجود");
+        if (!"PENDING".equals(row.get(0)[1])) throw conflict("تم البت في طلب الإجازة، تواصل مع المدير لتغييره");
+        jdbc.update("DELETE FROM leave_requests WHERE id = :id", new MapSqlParameterSource("id", leaveId));
+        audit.record(employeeId, "LEAVE_WITHDRAWN", "leave_request", leaveId, null);
+    }
+
+    public StaffHome home(Long employeeId) {
+        String name = jdbc.queryForObject("SELECT full_name FROM users WHERE id = :id",
+            new MapSqlParameterSource("id", employeeId), String.class);
+        LocalDate today = LocalDate.now(STORE_ZONE);
+        int weekday = today.getDayOfWeek().getValue() % 7;     // java Monday=1..Sunday=7 -> Sunday=0
+        List<Shift> week = schedule(employeeId);
+        Shift todayShift = week.stream().filter(s -> s.weekday() == weekday).findFirst().orElse(null);
+        List<StaffNote> notes = jdbc.query("""
+            SELECT a.id, a.body, a.created_at, u.full_name FROM announcements a JOIN users u ON u.id = a.author_id
+            WHERE a.audience IN ('ALL', 'STAFF') AND (a.expires_at IS NULL OR a.expires_at > now())
+            ORDER BY a.created_at DESC LIMIT 20
+            """, new MapSqlParameterSource(), (rs, i) -> new StaffNote(rs.getLong("id"), rs.getString("body"),
+                rs.getString("full_name"), rs.getTimestamp("created_at").toInstant()));
+        Workload work = jdbc.queryForObject("""
+            SELECT COUNT(*) FILTER (WHERE status = 'PENDING_PAYMENT') AS pending_payment,
+                   COUNT(*) FILTER (WHERE status = 'PREPARING') AS preparing,
+                   COUNT(*) FILTER (WHERE status = 'SHIPPED') AS shipped,
+                   COUNT(*) FILTER (WHERE created_by = :e
+                       AND created_at >= (CAST(:today AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')) AS mine_today
+            FROM orders WHERE deleted_at IS NULL
+            """, new MapSqlParameterSource().addValue("e", employeeId).addValue("today", today),
+            (rs, i) -> new Workload(rs.getLong("pending_payment"), rs.getLong("preparing"), rs.getLong("shipped"),
+                rs.getLong("mine_today")));
+        return new StaffHome(name, weekday, todayShift, week, currentLeave(employeeId), notes, work);
+    }
+
     /** For the employee screens in Step 7: a request waits for the admin. */
     @Transactional
     public LeaveDto requestLeave(Long employeeId, LeaveCreate r) {

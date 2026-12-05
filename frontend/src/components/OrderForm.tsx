@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { GOVERNORATES, Option, PaymentMethod, VariantOption, methodLabels } from "@/lib/types";
+import { type Area, GOVERNORATES, Option, PaymentMethod, VariantOption, methodLabels } from "@/lib/types";
 import { money, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
 import { ColorName, Price, SizeTag, Stock } from "@/components/Garment";
@@ -26,6 +26,7 @@ export const emptyValues: OrderValues = {
 };
 
 type Props = {
+  area: Area;
   initialValues?: OrderValues;
   initialLines?: Line[];
   /** Default delivery fee (from settings) for a new order; the user can change it per order. */
@@ -36,7 +37,7 @@ type Props = {
   onCancel?: () => void;
 };
 
-export default function OrderForm({ initialValues = emptyValues, initialLines = [], deliveryFee, campaigns, submitLabel, onSubmit, onCancel }: Props) {
+export default function OrderForm({ area, initialValues = emptyValues, initialLines = [], deliveryFee, campaigns, submitLabel, onSubmit, onCancel }: Props) {
   const [v, setV] = useState<OrderValues>(() => ({
     ...initialValues,
     deliveryFee: initialValues.deliveryFee || (deliveryFee > 0 ? String(deliveryFee) : ""),
@@ -53,12 +54,12 @@ export default function OrderForm({ initialValues = emptyValues, initialLines = 
   useEffect(() => {
     let active = true;
     const t = setTimeout(() => {
-      api<VariantOption[]>(`admin/orders/variant-options?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`)
+      api<VariantOption[]>(`${area}/orders/variant-options?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`)
         .then((o) => { if (active) setOptions(o); })
         .catch((e) => { if (active) setError((e as Error).message); });
     }, 250);
     return () => { active = false; clearTimeout(t); };
-  }, [q]);
+  }, [q, area]);
 
   function add(o: VariantOption) {
     setLines((ls) => {

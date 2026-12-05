@@ -115,6 +115,8 @@ public abstract class IntegrationTest {
     protected Res adminPut(String path, Object body) throws Exception { return send(put(path), body, token(ADMIN_PHONE)); }
     protected Res adminDelete(String path) throws Exception { return send(delete(path), null, token(ADMIN_PHONE)); }
     protected Res staffGet(String path) throws Exception { return send(get(path), null, token(STAFF_PHONE)); }
+    protected Res staffPost(String path, Object body) throws Exception { return send(post(path), body, token(STAFF_PHONE)); }
+    protected Res staffPut(String path, Object body) throws Exception { return send(put(path), body, token(STAFF_PHONE)); }
 
     // ------------------------------------------------------------------ data helpers
 

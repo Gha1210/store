@@ -23,6 +23,9 @@ export const reasonLabels: Record<string, string> = {
 };
 export const kindLabels: Record<ImageKind, string> = { FRONT: "أمامية", BACK: "خلفية", EXTRA: "إضافية" };
 
+/** Which half of the app a screen is in. Employees get the same screens without money they must not see. */
+export type Area = "admin" | "staff";
+
 // ---------- Orders ----------
 export type OrderStatus = "PENDING_PAYMENT" | "PREPARING" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED" | "REFUSED";
 export type PaymentMethod = "COD" | "CLIQ";
@@ -37,7 +40,9 @@ export type OrderSummary = {
 export type OrderPage = { items: OrderSummary[]; total: number; page: number; size: number };
 export type OrderItem = {
   id: number; variantId: number; productId: number; productName: string; color: string; size: string; qty: number;
-  unitSalePrice: number; unitWholesalePrice: number; lineTotal: number; imageUrl: string | null;
+  unitSalePrice: number; lineTotal: number; imageUrl: string | null;
+  /** Admin only: the staff API leaves it out. */
+  unitWholesalePrice?: number;
 };
 export type OrderHistory = { fromStatus: OrderStatus | null; toStatus: OrderStatus; changedByName: string | null; note: string | null; changedAt: string };
 export type Approval = {
@@ -49,7 +54,9 @@ export type OrderDetail = {
   id: number; orderNo: string; source: OrderSource; status: OrderStatus; nextStatuses: OrderStatus[]; editable: boolean;
   customerId: number | null; customerName: string; phone: string; governorate: string; address: string;
   deliveryDate: string | null; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus; paymentProofUrl: string | null;
-  itemsTotal: number; deliveryFee: number; grandTotal: number; deliveryCost: number | null; itemsCost: number;
+  itemsTotal: number; deliveryFee: number; grandTotal: number;
+  /** Admin only: the staff API leaves these out (they feed the profit). */
+  deliveryCost?: number | null; itemsCost?: number;
   adCampaignId: number | null; adCampaignName: string | null; notes: string | null; deliveryNotes: string | null;
   createdById: number | null; createdByName: string | null; createdAt: string; updatedAt: string;
   items: OrderItem[]; history: OrderHistory[]; pendingDelete: Approval | null;
@@ -126,3 +133,10 @@ export const platformLabels: Record<Platform, string> = { FACEBOOK: "فيسبو�
 export const audienceLabels: Record<Audience, string> = { ALL: "الكل", STAFF: "الموظفون", CUSTOMERS: "الزبائن" };
 export const decisionLabels: Record<DecisionStatus, string> = { PENDING: "بانتظار القرار", APPROVED: "موافق عليها", REJECTED: "مرفوضة" };
 export const decisionTone: Record<DecisionStatus, string> = { PENDING: "pill-amber", APPROVED: "pill-green", REJECTED: "pill-red" };
+
+// ---------- Step 7: employee area ----------
+export type StaffNote = { id: number; body: string; authorName: string; createdAt: string };
+export type StaffHome = {
+  fullName: string; todayWeekday: number; todayShift: Shift | null; schedule: Shift[]; currentLeave: Leave | null;
+  notes: StaffNote[]; workload: { pendingPayment: number; preparing: number; shipped: number; myOrdersToday: number };
+};

@@ -44,5 +44,15 @@ public final class StaffDtos {
     /** Admin records leave directly (approved straight away), e.g. sick days phoned in. */
     public record LeaveCreate(@NotNull LocalDate fromDate, @NotNull LocalDate toDate, @Size(max = 500) String reason) {}
 
+    // ---- the employee's own area (/api/staff) ----
+
+    public record StaffNote(Long id, String body, String authorName, Instant createdAt) {}
+
+    /** Orders waiting on the team, plus how many this employee entered today. Counts only, no money. */
+    public record Workload(long pendingPayment, long preparing, long shipped, long myOrdersToday) {}
+
+    public record StaffHome(String fullName, int todayWeekday, Shift todayShift, List<Shift> schedule,
+                            LeaveDto currentLeave, List<StaffNote> notes, Workload workload) {}
+
     public record LeaveDecision(@NotNull Boolean approve, @Size(max = 500) String note) {}
 }
