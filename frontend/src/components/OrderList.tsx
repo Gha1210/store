@@ -43,6 +43,13 @@ export default function OrderList({ area }: { area: Area }) {
     }
   }, [area, q, status, payment, createdBy, from, to, deletePending, page]);
 
+  // The customers page links here with ?q=<phone> to show one customer's orders.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("q");
+    if (!fromUrl) return;
+    const t = setTimeout(() => setQ(fromUrl), 0);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     api<OrderMeta>(`${area}/orders/meta`).then(setMeta).catch(() => {});
   }, [area]);

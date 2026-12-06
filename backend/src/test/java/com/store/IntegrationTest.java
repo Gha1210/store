@@ -54,6 +54,7 @@ public abstract class IntegrationTest {
     @Autowired protected ObjectMapper json;
     @Autowired protected JdbcTemplate db;
     @Autowired protected PasswordEncoder encoder;
+    @Autowired protected com.store.auth.LoginThrottle throttle;
 
     protected long adminId;
     protected long staffId;
@@ -75,6 +76,7 @@ public abstract class IntegrationTest {
         adminId = createUser("ADMIN", "Test Admin", ADMIN_PHONE);
         staffId = createUser("EMPLOYEE", "Test Staff", STAFF_PHONE);
         tokens.clear();
+        throttle.clear();
     }
 
     protected long createUser(String role, String name, String phone) {

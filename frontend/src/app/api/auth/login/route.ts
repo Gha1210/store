@@ -19,6 +19,11 @@ export async function POST(req: Request) {
     const err = await res.json().catch(() => ({}));
     return NextResponse.json({ error: err.error ?? "حسابك موقوف حالياً. تواصل مع المدير." }, { status: 403 });
   }
+  if (res.status === 429) {
+    // too many wrong passwords for this phone: the backend says how long to wait
+    const err = await res.json().catch(() => ({}));
+    return NextResponse.json({ error: err.error ?? "محاولات دخول خاطئة كثيرة. حاول لاحقاً." }, { status: 429 });
+  }
   if (!res.ok) {
     return NextResponse.json({ error: "رقم الهاتف أو كلمة السر غير صحيحة" }, { status: 401 });
   }

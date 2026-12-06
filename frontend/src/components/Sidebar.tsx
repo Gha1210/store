@@ -14,6 +14,7 @@ const adminNav: Group[] = [
   { items: [{ href: "/admin", label: "لوحة التحكم", icon: "dashboard" }] },
   { title: "المبيعات", items: [
     { href: "/admin/orders", label: "الطلبات", icon: "orders" },
+    { href: "/admin/customers", label: "الزبائن", icon: "user" },
     { href: "/admin/ads", label: "الإعلانات", icon: "megaphone" },
   ] },
   { title: "البضاعة", items: [

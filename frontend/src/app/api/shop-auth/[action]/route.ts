@@ -35,6 +35,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ action: string
     const error = action === "login" && res.status === 401 ? fallback
       // the backend's blocked-account text is written for employees ("ask the admin")
       : action === "login" && res.status === 403 ? "لا يمكن الدخول بهذا الحساب حالياً. تواصلي معنا على واتساب."
+      // the backend writes to staff ("حاول"); the shop speaks to women
+      : action === "login" && res.status === 429 ? String(data.error ?? "محاولات كثيرة. حاولي لاحقاً.").replace("حاول بعد", "حاولي بعد")
       : data.error ?? fallback;
     return NextResponse.json({ error }, { status: res.status });
   }

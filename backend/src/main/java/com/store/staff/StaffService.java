@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Employee accounts (EMPLOYEE role only; another admin is added by hand), their weekly schedule and leave.
+ * Employee accounts (EMPLOYEE role only; admins are in AdminAccountService), their weekly schedule and leave.
  * Blocking or deleting takes effect at once: the JWT filter re-reads the user on every request.
  */
 @Service
@@ -31,11 +31,14 @@ public class StaffService {
     private final NamedParameterJdbcTemplate jdbc;
     private final PasswordEncoder encoder;
     private final AuditLog audit;
+    private final com.store.auth.LoginThrottle throttle;
 
-    public StaffService(NamedParameterJdbcTemplate jdbc, PasswordEncoder encoder, AuditLog audit) {
+    public StaffService(NamedParameterJdbcTemplate jdbc, PasswordEncoder encoder, AuditLog audit,
+                        com.store.auth.LoginThrottle throttle) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.audit = audit;
+        this.throttle = throttle;
     }
 
     // =====================================================================
@@ -111,9 +114,10 @@ public class StaffService {
 
     @Transactional
     public void resetPassword(Long id, String password, AuthUser admin) {
-        get(id);
+        Employee e = get(id);
         jdbc.update("UPDATE users SET password_hash = :h WHERE id = :id",
             new MapSqlParameterSource().addValue("h", encoder.encode(password)).addValue("id", id));
+        throttle.reset(e.phone());   // a locked-out employee can log in with the new password at once
         audit.record(admin.id(), "EMPLOYEE_PASSWORD_RESET", "user", id, null);
     }
 
@@ -324,7 +328,7 @@ public class StaffService {
 
     // =====================================================================
 
-    private String checkPhone(String raw, Long selfId) {
+    String checkPhone(String raw, Long selfId) {
         String p = Phones.normalize(raw);
         if (!p.matches("07\\d{8}")) throw bad("رقم الهاتف يجب أن يكون بصيغة 07XXXXXXXX");
         Integer taken = jdbc.queryForObject("""

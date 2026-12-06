@@ -190,3 +190,13 @@ export const cashKindLabels: Record<CashMovement["type"], string> = {
 };
 /** Suggestions only; the admin may type any other kind of expense. */
 export const EXPENSE_CATEGORIES = ["إيجار", "تغليف", "مواصلات", "كهرباء وماء", "إنترنت واتصالات", "تصوير", "صيانة", "أخرى"];
+
+/** One row per phone: everyone who ordered plus every website account. */
+export type Customer = {
+  phone: string; name: string; accountId: number | null; accountStatus: string | null; joinedAt: string | null;
+  orders: number; open: number; delivered: number; returned: number; cancelled: number;
+  spent: number; lastOrderAt: string | null; blocked: boolean;
+};
+export type CustomerPage = { items: Customer[]; total: number; page: number; size: number };
+
+export type AdminAccount = { id: number; fullName: string; phone: string; status: string; createdAt: string; me: boolean };

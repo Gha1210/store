@@ -36,3 +36,4 @@ app:
     phone: ${ADMIN_PHONE:}
     password: ${ADMIN_PASSWORD:}
     name: ${ADMIN_NAME:Admin}
+    reset: ${ADMIN_RESET:false}            # emergency only: sets ADMIN_PASSWORD on the admin with ADMIN_PHONE

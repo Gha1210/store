@@ -54,7 +54,7 @@ public class ApiExceptionHandler {
         Map.entry("endDate", "تاريخ النهاية"), Map.entry("cost", "التكلفة"), Map.entry("messagesCount", "عدد الرسائل"),
         Map.entry("commentsCount", "عدد التعليقات"), Map.entry("body", "نص الملاحظة"), Map.entry("audience", "لمن تظهر"),
         Map.entry("showUntil", "تاريخ الإخفاء"), Map.entry("cliqAlias", "اسم كليك"),
-        Map.entry("storeWhatsapp", "واتساب المتجر"));
+        Map.entry("storeWhatsapp", "واتساب المتجر"), Map.entry("myPassword", "كلمة السر الخاصة بك"));
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<Map<String, String>> invalid(MethodArgumentNotValidException e) {

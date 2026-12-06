@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { api, json } from "@/lib/api";
-import type { BlockedPhone, StoreSettings } from "@/lib/types";
+import type { AdminAccount, BlockedPhone, StoreSettings } from "@/lib/types";
 import { dateTime, priceError, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
+
+type AdminAction = { kind: "add" } | { kind: "password"; admin: AdminAccount } | { kind: "delete"; admin: AdminAccount };
+const emptyAdmin = { fullName: "", phone: "", password: "", myPassword: "" };
 
 export default function SettingsPage() {
   const [s, setS] = useState({ deliveryFee: "", cliqAlias: "", storeWhatsapp: "", maxOpenOrders: "" });
@@ -12,6 +15,9 @@ export default function SettingsPage() {
   const [block, setBlock] = useState({ phone: "", reason: "" });
   const [loaded, setLoaded] = useState(false);
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", again: "" });
+  const [admins, setAdmins] = useState<AdminAccount[] | null>(null);
+  const [action, setAction] = useState<AdminAction | null>(null);
+  const [af, setAf] = useState(emptyAdmin);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -21,6 +27,7 @@ export default function SettingsPage() {
       .then((x) => { setS(fromApi(x)); setLoaded(true); })
       .catch((e) => setError((e as Error).message));
     api<BlockedPhone[]>("admin/blocked-phones").then(setBlocked).catch((e) => setError((e as Error).message));
+    api<AdminAccount[]>("admin/admins").then(setAdmins).catch((e) => setError((e as Error).message));
   }, []);
 
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -62,6 +69,33 @@ export default function SettingsPage() {
       await api("auth/password", { method: "POST", ...json({ currentPassword: pw.currentPassword, newPassword: pw.newPassword }) });
       setPw({ currentPassword: "", newPassword: "", again: "" });
     }, "تم تغيير كلمة السر");
+  };
+
+  const startAdmin = (a: AdminAction) => { setAction(a); setAf(emptyAdmin); setError(""); setMsg(""); };
+
+  const submitAdmin = () => {
+    if (!action) return;
+    if (action.kind !== "delete" && af.password.length < 10) { setMsg(""); setError("كلمة سر المدير 10 أحرف على الأقل"); return; }
+    if (action.kind === "add" && (!af.fullName.trim() || !af.phone.trim())) { setMsg(""); setError("الاسم ورقم الهاتف مطلوبان"); return; }
+    const confirmBody = { myPassword: af.myPassword };
+    if (action.kind === "add") {
+      run(async () => {
+        setAdmins(await api<AdminAccount[]>("admin/admins", { method: "POST", ...json({ ...af }) }));
+        setAction(null); setAf(emptyAdmin);
+      }, "تمت إضافة المدير. يدخل من صفحة الدخول برقمه وكلمة السر هذه.");
+    } else if (action.kind === "password") {
+      const a = action.admin;
+      run(async () => {
+        await api(`admin/admins/${a.id}/password`, { method: "POST", ...json({ password: af.password, ...confirmBody }) });
+        setAction(null); setAf(emptyAdmin);
+      }, `تم تغيير كلمة سر ${a.fullName}`);
+    } else {
+      const a = action.admin;
+      run(async () => {
+        setAdmins(await api<AdminAccount[]>(`admin/admins/${a.id}/delete`, { method: "POST", ...json(confirmBody) }));
+        setAction(null); setAf(emptyAdmin);
+      }, `تم حذف حساب ${a.fullName}`);
+    }
   };
 
   return (
@@ -109,6 +143,76 @@ export default function SettingsPage() {
           <div className="form-actions"><button className="btn" disabled={busy || !pw.currentPassword} onClick={changePassword}>تغيير كلمة السر</button></div>
         </section>
       </div>
+
+      <section className="card" aria-labelledby="admins-title">
+        <div className="card-head">
+          <h2 id="admins-title">حسابات المدراء</h2>
+          {action?.kind !== "add" && (
+            <button className="btn btn-small" onClick={() => startAdmin({ kind: "add" })}><Icon name="plus" size={16} />مدير جديد</button>
+          )}
+        </div>
+        <p className="section-note" style={{ marginTop: 0 }}>
+          المدير يرى كل شيء، بما فيه الأرباح وأسعار الجملة. كل تغيير هنا يطلب كلمة السر الخاصة بك للتأكيد.
+          لا يمكنك حذف حسابك أنت، فيبقى مدير واحد على الأقل.
+        </p>
+        {!admins ? <div className="loading">جارٍ التحميل...</div> : (
+          <div className="table-wrap">
+            <table className="table stack">
+              <thead><tr><th>المدير</th><th>منذ</th><th></th></tr></thead>
+              <tbody>
+                {admins.map((a) => (
+                  <tr key={a.id}>
+                    <td className="full">
+                      <span className="name">{a.fullName}</span> {a.me && <span className="pill pill-green">أنت</span>}
+                      <div className="sub muted" dir="ltr" style={{ textAlign: "right" }}>{a.phone}</div>
+                    </td>
+                    <td data-label="منذ"><span className="nowrap">{dateTime(a.createdAt)}</span></td>
+                    <td className="push">
+                      {!a.me && (
+                        <div className="toolbar" style={{ justifyContent: "flex-end" }}>
+                          <button className="btn btn-small" disabled={busy} onClick={() => startAdmin({ kind: "password", admin: a })}>كلمة سر جديدة</button>
+                          <button className="btn btn-small btn-danger" disabled={busy} onClick={() => startAdmin({ kind: "delete", admin: a })}>حذف</button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {action && (
+          <div style={{ marginTop: 16 }}>
+            <h3 style={{ margin: "0 0 8px" }}>
+              {action.kind === "add" ? "مدير جديد"
+                : action.kind === "password" ? `كلمة سر جديدة لـ${action.admin.fullName}`
+                : `حذف حساب ${action.admin.fullName}؟ لن يتمكن من الدخول بعد الآن.`}
+            </h3>
+            <div className="form-grid">
+              {action.kind === "add" && (
+                <>
+                  <label className="field">الاسم<input className="input" value={af.fullName} onChange={(e) => setAf({ ...af, fullName: e.target.value })} autoComplete="off" /></label>
+                  <label className="field">رقم الهاتف<input className="input" value={af.phone} onChange={(e) => setAf({ ...af, phone: e.target.value })} inputMode="tel" dir="ltr" placeholder="07XXXXXXXX" autoComplete="off" /></label>
+                </>
+              )}
+              {action.kind !== "delete" && (
+                <label className="field">كلمة سر المدير <span className="opt">(10 أحرف على الأقل)</span>
+                  <input className="input" value={af.password} onChange={(e) => setAf({ ...af, password: e.target.value })} dir="ltr" autoComplete="new-password" />
+                </label>
+              )}
+              <label className="field">كلمة السر الخاصة بك <span className="opt">(للتأكيد)</span>
+                <input className="input" type="password" value={af.myPassword} onChange={(e) => setAf({ ...af, myPassword: e.target.value })} dir="ltr" autoComplete="current-password" />
+              </label>
+            </div>
+            <div className="form-actions">
+              <button className={action.kind === "delete" ? "btn btn-danger" : "btn btn-primary"} disabled={busy || !af.myPassword} onClick={submitAdmin}>
+                {action.kind === "add" ? "إضافة المدير" : action.kind === "password" ? "حفظ كلمة السر" : "حذف الحساب"}
+              </button>
+              <button className="btn" onClick={() => { setAction(null); setAf(emptyAdmin); }}>إلغاء</button>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="card" aria-labelledby="blocked-title">
         <div className="card-head"><h2 id="blocked-title">الأرقام المحظورة من الطلب عبر الموقع</h2></div>

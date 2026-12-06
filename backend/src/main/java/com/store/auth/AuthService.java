@@ -20,31 +20,49 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
+    private final LoginThrottle throttle;
     /** Checked against when the phone is unknown, so both cases take the same bcrypt time. */
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt) {
+    public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, LoginThrottle throttle) {
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
+        this.throttle = throttle;
         this.dummyHash = encoder.encode("timing-equaliser-not-a-real-password");
     }
 
     public AuthController.LoginResponse login(String phone, String password) {
-        User user = users.findByPhoneAndDeletedAtIsNull(Phones.normalize(phone)).orElse(null);
+        String normalized = Phones.normalize(phone);
+        long wait = throttle.lockedMinutes(normalized);
+        if (wait > 0) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "محاولات دخول خاطئة كثيرة لهذا الرقم. حاول بعد " + minutes(wait) + ".");
+        }
+        User user = users.findByPhoneAndDeletedAtIsNull(normalized).orElse(null);
         if (user == null) {
             encoder.matches(password, dummyHash);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN);
+            throw failed(normalized);
         }
         if (!encoder.matches(password, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN);
+            throw failed(normalized);
         }
+        throttle.reset(normalized);
         // Only someone who knows the password learns the account is blocked; they should call the admin,
         // not keep retrying a password that is in fact right.
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, BLOCKED);
         }
         return new AuthController.LoginResponse(jwt.generate(user), user.getRole().name(), user.getFullName());
+    }
+
+    private ResponseStatusException failed(String phone) {
+        throttle.failed(phone);
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, BAD_LOGIN);
+    }
+
+    static String minutes(long n) {
+        return n == 1 ? "دقيقة" : n == 2 ? "دقيقتين" : n <= 10 ? n + " دقائق" : n + " دقيقة";
     }
 
     public void changePassword(Long userId, String current, String next) {
