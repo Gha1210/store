@@ -1,19 +1,20 @@
 # Tests
 
-Two suites, run by hand for now. A GitHub Actions workflow that runs them on every push is ready in
-`.github/workflows/tests.yml` but not pushed yet: the GitHub token in use needs the `workflow` permission first.
+Two suites. `.github/workflows/tests.yml` runs both on every push once it is in GitHub (pushing it needs a token
+with the `workflow` permission).
 
-## Backend (Java)
-Needs Docker running (Docker Desktop). The tests start their own empty MariaDB 11.4 in Docker, apply the
-real Flyway migrations, and remove it at the end. Your local `store` database is never touched.
+## API (`api-tests/`, Java + JUnit)
+Needs Docker running (Docker Desktop), Java 21, Maven and `npm install` done in `frontend/`. The tests start
+their own empty MariaDB 11.4 in Docker and the Node API (`frontend/src/server`, via `npx tsx
+src/server/standalone.ts`) with `STORE_TEST_HOOKS=1`, then call it over HTTP. Your local `store` database is
+never touched. The API's output goes to `api-tests/target/node-api.log`.
 
-    cd backend
+    cd api-tests
     mvn test
 
-Same Java/Maven setup as running the backend (see AUTH.md). The first run downloads the MariaDB image.
+These are the tests the old Spring Boot backend had, kept unchanged so the Node API answers exactly the same.
 
-What is covered (`backend/src/test/java/com/store/`):
-- `user/PhonesTest`: every phone format we accept, including Arabic digits.
+What is covered (`api-tests/src/test/java/com/store/`):
 - `auth/AuthIT`: login, wrong password, blocked/deleted users, employees kept out of `/api/admin`.
 - `catalog/CatalogIT`: products, duplicate variants (m/M, extra spaces), price rules, stock restock/adjust rules,
   never below zero, search, soft delete, image uploads.
@@ -37,11 +38,11 @@ Run one class: `mvn test -Dtest=OrderIT`. One test: `mvn test -Dtest=OrderIT#edi
     npm test            # once
     npm run test:watch  # re-runs on save
 
-Covers the helpers in `src/lib`: reading numbers typed with Arabic digits, price checks, WhatsApp links,
+Covers the helpers in `src/lib` and `src/server/util.ts` (every phone format we accept, including Arabic digits): reading numbers typed with Arabic digits, price checks, WhatsApp links,
 colour swatches, dashboard date ranges (Amman days) and number formatting.
 
 ## Adding a test
-- Backend API test: extend `IntegrationTest`. Each test starts with an empty store plus one admin
+- API test: extend `IntegrationTest` in `api-tests`. Each test starts with an empty store plus one admin
   (`adminGet/adminPost/...`) and one employee (`staffGet`). Helpers: `product(...)`, `createOrder(...)`,
   `status(...)`, `stock(variantId)`.
-- Frontend: put `something.test.ts` next to the file in `src/lib`.
+- Unit test: put `something.test.ts` next to the file in `src/lib` or `src/server`.

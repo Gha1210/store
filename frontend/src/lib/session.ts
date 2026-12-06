@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { BACKEND_URL, TOKEN_COOKIE } from "./backend";
+import { backendFetch, TOKEN_COOKIE } from "./backend";
 
 export type Session = { id: number; fullName: string; phone: string; role: string };
 
@@ -8,7 +8,7 @@ export async function getSession(): Promise<Session | null> {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   if (!token) return null;
   try {
-    const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
+    const res = await backendFetch(`/api/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

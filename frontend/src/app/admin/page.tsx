@@ -1,9 +1,9 @@
 import DashboardView from "@/components/DashboardView";
-import { BACKEND_URL } from "@/lib/backend";
+import { backendFetch } from "@/lib/backend";
 
 async function backendStatus(): Promise<{ ok: boolean; text: string }> {
   try {
-    const res = await fetch(`${BACKEND_URL}/api/health`, { cache: "no-store" });
+    const res = await backendFetch(`/api/health`, { cache: "no-store" });
     const data = await res.json();
     return data.status === "UP" && data.db === "UP"
       ? { ok: true, text: "الخادم متصل" }

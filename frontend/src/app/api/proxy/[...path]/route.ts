@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
+import { backendFetch, TOKEN_COOKIE } from "@/lib/backend";
 
 // Browser code calls /api/proxy/<backend path>; this adds the token from the cookie
-// and forwards to the Spring Boot backend. The backend still enforces every role rule.
+// and hands it to the store API (src/server). The backend still enforces every role rule.
 async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
@@ -13,7 +13,7 @@ async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> 
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/${path.join("/")}${search}`, {
+    res = await backendFetch(`/api/${path.join("/")}${search}`, {
       method: req.method,
       headers: {
         Authorization: `Bearer ${token}`,

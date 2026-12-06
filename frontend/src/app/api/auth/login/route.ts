@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
+import { backendFetch, TOKEN_COOKIE } from "@/lib/backend";
 
 // The token is stored in an httpOnly cookie, so page scripts can never read it.
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/auth/login`, {
+    res = await backendFetch(`/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone: body.phone, password: body.password }),

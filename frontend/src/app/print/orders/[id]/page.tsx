@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
+import { backendFetch, TOKEN_COOKIE } from "@/lib/backend";
 import type { OrderDetail, OrderMeta } from "@/lib/types";
 import AutoPrint from "../../AutoPrint";
 import OrderLabel from "../../OrderLabel";
@@ -17,14 +17,14 @@ export default async function PrintOrderLabel({ params }: { params: Promise<{ id
   const area = session.role === "ADMIN" ? "admin" : "staff";
   const { id } = await params;
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
-  const res = await fetch(`${BACKEND_URL}/api/staff/orders/${encodeURIComponent(id)}`, {
+  const res = await backendFetch(`/api/staff/orders/${encodeURIComponent(id)}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   if (res.status === 404 || res.status === 400) notFound();
   if (!res.ok) throw new Error("تعذّر تحميل الطلب");
   const o = (await res.json()) as OrderDetail;
-  const metaRes = await fetch(`${BACKEND_URL}/api/staff/orders/meta`, {
+  const metaRes = await backendFetch(`/api/staff/orders/meta`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

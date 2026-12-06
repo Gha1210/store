@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { BACKEND_URL, TOKEN_COOKIE } from "@/lib/backend";
+import { backendFetch, TOKEN_COOKIE } from "@/lib/backend";
 import type { OrderDetail, OrderMeta, OrderPage } from "@/lib/types";
 import AutoPrint from "../../AutoPrint";
 import OrderLabel from "../../OrderLabel";
@@ -21,7 +21,7 @@ export default async function PrintNewOrders() {
   const area = session.role === "ADMIN" ? "admin" : "staff";
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   const get = async <T,>(path: string): Promise<T> => {
-    const res = await fetch(`${BACKEND_URL}/api/staff/${path}`, {
+    const res = await backendFetch(`/api/staff/${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

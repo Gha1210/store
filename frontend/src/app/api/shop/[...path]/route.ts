@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { BACKEND_URL } from "@/lib/backend";
+import { backendFetch } from "@/lib/backend";
 import { SHOP_COOKIE } from "@/lib/shop-server";
 
 // Storefront browser code calls /api/shop/public/... or /api/shop/customer/...; this forwards to the backend
@@ -17,7 +17,7 @@ async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> 
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/${path.map(encodeURIComponent).join("/")}${search}`, {
+    res = await backendFetch(`/api/${path.map(encodeURIComponent).join("/")}${search}`, {
       method: req.method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

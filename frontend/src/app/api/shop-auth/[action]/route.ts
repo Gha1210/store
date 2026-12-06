@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BACKEND_URL } from "@/lib/backend";
+import { backendFetch } from "@/lib/backend";
 import { SHOP_COOKIE } from "@/lib/shop-server";
 
 // Customer sign-in, sign-up and sign-out. The token lives in an httpOnly cookie that page scripts cannot read.
@@ -21,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ action: string
     : { fullName: body.fullName, phone: body.phone, password: body.password };
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/api/${action === "login" ? "auth/login" : "public/register"}`, {
+    res = await backendFetch(`/api/${action === "login" ? "auth/login" : "public/register"}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

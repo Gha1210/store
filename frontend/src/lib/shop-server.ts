@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { BACKEND_URL } from "./backend";
+import { backendFetch } from "./backend";
 import type { Customer, ProductPage, ProductView, ShopMeta } from "./shop-types";
 
 /** Customers have their own cookie, so a shop sign-in never mixes with a staff session in the same browser. */
@@ -12,7 +12,7 @@ export class NotFoundError extends Error {}
 
 /** Server-side read of the public shop API. Always fresh: stock and prices change during the day. */
 export async function shopGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${BACKEND_URL}/api/public/${path}`, { cache: "no-store" });
+  const res = await backendFetch(`/api/public/${path}`, { cache: "no-store" });
   if (res.status === 404) throw new NotFoundError(path);
   if (!res.ok) throw new Error(`shop ${path}: ${res.status}`);
   return (await res.json()) as T;
@@ -38,7 +38,7 @@ export async function getCustomer(): Promise<Customer | null> {
   const token = (await cookies()).get(SHOP_COOKIE)?.value;
   if (!token) return null;
   try {
-    const res = await fetch(`${BACKEND_URL}/api/customer/me`, {
+    const res = await backendFetch(`/api/customer/me`, {
       headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
     });
     return res.ok ? ((await res.json()) as Customer) : null;
