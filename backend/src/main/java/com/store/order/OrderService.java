@@ -393,7 +393,10 @@ public class OrderService {
         jdbc.update("""
             UPDATE orders SET customer_name = :name, phone = :phone, governorate = :gov, address = :address,
                    delivery_date = :deliveryDate, payment_method = :method, payment_status = :payment,
-                   status = :status, ad_campaign_id = :campaign, notes = :notes, customer_id = :customerId,
+                   status = :status, ad_campaign_id = :campaign, notes = :notes,
+                   -- a website order stays with the account it was placed from (or none, for a guest):
+                   -- re-linking by phone would leak it into whoever registered that number
+                   customer_id = CASE WHEN source = 'WEBSITE' THEN customer_id ELSE :customerId END,
                    items_total = :itemsTotal, delivery_fee = COALESCE(:fee, delivery_fee),
                    grand_total = :itemsTotal + COALESCE(:fee, delivery_fee), updated_at = now()
             WHERE id = :id

@@ -32,7 +32,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ action: string
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const fallback = action === "login" ? "رقم الهاتف أو كلمة السر غير صحيحة" : "تعذر إنشاء الحساب";
-    const error = action === "login" && res.status === 401 ? fallback : data.error ?? fallback;
+    const error = action === "login" && res.status === 401 ? fallback
+      // the backend's blocked-account text is written for employees ("ask the admin")
+      : action === "login" && res.status === 403 ? "لا يمكن الدخول بهذا الحساب حالياً. تواصلي معنا على واتساب."
+      : data.error ?? fallback;
     return NextResponse.json({ error }, { status: res.status });
   }
   if (data.role !== "CUSTOMER") {

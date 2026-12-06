@@ -31,6 +31,7 @@ export default function ShopHeader({ categories, signedIn }: { categories: ShopC
   }
 
   return (
+    <>
     <header className="sh-header">
       <div className="sh-bar">
         <button className="sh-icon sh-only-mobile" aria-label="القائمة" aria-expanded={menu} onClick={() => setMenu(true)}>
@@ -65,7 +66,9 @@ export default function ShopHeader({ categories, signedIn }: { categories: ShopC
           <button className="sh-btn" type="submit">بحث</button>
         </form>
       )}
+    </header>
 
+      {/* outside the header: its backdrop blur would otherwise trap this fixed panel inside the header box */}
       {menu && (
         <div className="sh-drawer-wrap" onClick={() => setMenu(false)}>
           <aside className="sh-drawer" aria-label="القائمة" onClick={(e) => e.stopPropagation()}>
@@ -86,6 +89,6 @@ export default function ShopHeader({ categories, signedIn }: { categories: ShopC
           </aside>
         </div>
       )}
-    </header>
+    </>
   );
 }

@@ -119,3 +119,26 @@ and `/admin` and `/staff` work as before.
 - Rate limits on checkout, register and login.
 - An Instagram link in the footer, once you give the account address.
 - Use `next/image` for product photos when hosting is chosen (lint warns about plain `<img>`; harmless now).
+
+## QA pass before Step 9 (2026-12-06)
+Checked on a throwaway copy of the database. Backend 127 tests, frontend 26 unit tests, a production build, 67
+API checks (bad inputs, odd ids, website orders in the admin and staff flows, limits, blocking, tracking,
+accounts), and a browser pass over the shop at phone and desktop width plus the admin and staff screens.
+
+Bugs found and fixed:
+- **Editing a website order moved it between accounts.** When the admin or an employee saved a website order,
+  the backend re-linked it to whoever had registered the phone on it. A gift a signed-in customer sent to another
+  number vanished from her "my orders", and a guest's order placed with a registered customer's number showed up
+  in that customer's account. Website orders now keep the account they were placed from.
+- **An empty entry in an order's piece list crashed the request** (server error instead of a message), on the
+  website, admin and staff order forms. It is now refused with a clear message. Any other unexpected server error
+  now answers in Arabic and is logged in full.
+- **The phone menu (☰) opened as a tiny broken box** in the header corner. It now slides in over the page.
+- A blocked customer signing in on the shop saw the employees' message ("contact the admin"). Customers now get
+  their own wording.
+- A link to a page past the last page of a category showed an empty grid with the full piece count. It now says
+  the page is empty and links back to the first page.
+- Small improvement: a governorate typed without the shadda ("عمان") is accepted and saved as "عمّان".
+
+Known and left as is: the "+" in the bag can go above what is left in stock. Checkout then refuses with
+"المتوفر N فقط", so nothing wrong can be ordered.

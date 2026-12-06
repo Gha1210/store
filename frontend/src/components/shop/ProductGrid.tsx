@@ -22,6 +22,15 @@ export default function ProductGrid({ page, basePath, params, sort, empty }: {
   const pages = Math.ceil(page.total / page.size);
 
   if (page.total === 0) return <div className="sh-empty">{empty}</div>;
+  // an old or typed link past the last page
+  if (page.items.length === 0) {
+    return (
+      <div className="sh-empty">
+        <p>هذه الصفحة فارغة.</p>
+        <Link href={href({ sort, page: undefined })} className="sh-btn sh-btn-ghost">العودة للصفحة الأولى</Link>
+      </div>
+    );
+  }
 
   return (
     <>

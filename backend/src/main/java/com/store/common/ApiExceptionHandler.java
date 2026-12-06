@@ -127,4 +127,16 @@ public class ApiExceptionHandler {
     ResponseEntity<Map<String, String>> conflict(ObjectOptimisticLockingFailureException e) {
         return body(HttpStatus.CONFLICT, "تم تعديل هذا السجل من مستخدم آخر، أعد تحميل الصفحة وحاول مرة ثانية");
     }
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    /** Anything unexpected: logged in full for us, one plain sentence for the user. */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<Map<String, String>> unexpected(Exception e) throws Exception {
+        // let Spring answer its own web errors (404 for unknown paths, 405, 406...) as before
+        if (e instanceof org.springframework.web.ErrorResponse) throw e;
+        if (e instanceof org.springframework.security.access.AccessDeniedException) throw e;
+        log.error("Unexpected error", e);
+        return body(HttpStatus.INTERNAL_SERVER_ERROR, "حدث خطأ غير متوقع. حاول مرة ثانية، وإذا تكرر أخبر المدير.");
+    }
 }

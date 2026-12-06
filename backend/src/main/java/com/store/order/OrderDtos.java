@@ -33,7 +33,7 @@ public final class OrderDtos {
                                @NotNull PaymentMethod paymentMethod,
                                Long adCampaignId,
                                @Size(max = 1000) String notes,
-                               @NotEmpty @Size(max = 30) @Valid List<OrderItemRequest> items) {}
+                               @NotEmpty @Size(max = 30) @Valid List<@NotNull OrderItemRequest> items) {}
 
     public record StatusRequest(@NotNull OrderStatus status, @Size(max = 500) String note) {}
 

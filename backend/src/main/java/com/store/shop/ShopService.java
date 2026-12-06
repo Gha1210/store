@@ -168,8 +168,8 @@ public class ShopService {
     public ShopOrder checkout(CheckoutRequest r, Long customerId) {
         String phone = Phones.normalize(r.phone());
         if (!phone.matches("07\\d{8}")) throw bad("رقم الهاتف يجب أن يكون بصيغة 07XXXXXXXX");
-        String gov = r.governorate().trim();
-        if (!GOVERNORATES.contains(gov)) throw bad("اختاري المحافظة من القائمة");
+        String gov = governorate(r.governorate());
+        if (gov == null) throw bad("اختاري المحافظة من القائمة");
 
         jdbc.queryForObject("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(:p))) x",
             new MapSqlParameterSource("p", "phone:" + phone), Integer.class);
@@ -323,6 +323,15 @@ public class ShopService {
         Map<String, String> s = new HashMap<>();
         jdbc.query("SELECT key, value FROM app_settings", rs -> { s.put(rs.getString(1), rs.getString(2)); });
         return s;
+    }
+
+    /** The list's spelling of a governorate typed with or without shadda/hamza ("عمان" → "عمّان"), or null. */
+    static String governorate(String raw) {
+        String typed = fold(raw.replaceAll("[\\u064B-\\u0652]", ""));
+        for (String g : GOVERNORATES) {
+            if (fold(g.replaceAll("[\\u064B-\\u0652]", "")).equals(typed)) return g;
+        }
+        return null;
     }
 
     static String fold(String raw) {

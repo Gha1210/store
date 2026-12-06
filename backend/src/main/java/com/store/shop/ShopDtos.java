@@ -48,7 +48,7 @@ public final class ShopDtos {
                                   @NotBlank @Size(max = 500) String address,
                                   @NotNull PaymentMethod paymentMethod,
                                   @Size(max = 1000) String notes,
-                                  @NotEmpty @Size(max = 30) @Valid List<OrderItemRequest> items,
+                                  @NotEmpty @Size(max = 30) @Valid List<@NotNull OrderItemRequest> items,
                                   /** Items total the cart showed; the order is refused if prices moved since. */
                                   @DecimalMin("0.00") @Digits(integer = 7, fraction = 2) BigDecimal expectedItemsTotal) {}
 

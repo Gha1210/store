@@ -352,4 +352,49 @@ class ShopIT extends IntegrationTest {
         Res r = guestPost("/api/public/register", Map.of("fullName", "x", "phone", "0770001122", "password", PASSWORD));
         assertThat(r.status()).isEqualTo(403);
     }
+
+    // ------------------------------------------------------------------ found in the QA pass, 2026-12-06
+
+    @Test
+    void editingAWebsiteOrderNeverMovesItBetweenAccounts() throws Exception {
+        long v = product("فستان", "6", "20", "أخضر", "S", 10);
+        String laila = register("ليلى", GUEST_PHONE);
+        // a gift she sent to another number while signed in
+        String gift = placeOrder("0799998877", v, 1, laila).body().get("orderNo").asText();
+        // a guest typed her number
+        String guest = placeOrder(GUEST_PHONE, v, 1, null).body().get("orderNo").asText();
+
+        for (String no : List.of(gift, guest)) {
+            long id = db.queryForObject("SELECT id FROM orders WHERE order_no = ?", Long.class, no);
+            String phone = no.equals(gift) ? "0799998877" : GUEST_PHONE;
+            Res edit = adminPut("/api/admin/orders/" + id, Map.of("customerName", "ليلى", "phone", phone, "governorate", "إربد",
+                "address", "عنوان معدّل", "paymentMethod", "COD", "items", List.of(Map.of("variantId", v, "qty", 1))));
+            assertThat(edit.status()).isEqualTo(200);
+        }
+        JsonNode mine = send(get("/api/customer/orders"), null, laila).body();
+        assertThat(mine).hasSize(1);
+        assertThat(mine.get(0).get("orderNo").asText()).isEqualTo(gift);
+    }
+
+    @Test
+    void anEmptyEntryInTheItemsListIsAClearError() throws Exception {
+        var body = new java.util.HashMap<String, Object>(checkout(GUEST_PHONE, "COD"));
+        body.put("items", java.util.Arrays.asList((Object) null));
+        Res r = guestPost("/api/public/orders", body);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.error()).isNotBlank();
+        var staffBody = new java.util.HashMap<String, Object>(order("COD"));
+        staffBody.put("items", java.util.Arrays.asList((Object) null));
+        assertThat(adminPost("/api/admin/orders", staffBody).status()).isEqualTo(400);
+    }
+
+    @Test
+    void governoratesTypedWithoutShaddaAreSavedWithTheListSpelling() throws Exception {
+        long v = product("فستان", "6", "20", "أخضر", "S", 10);
+        var body = new java.util.HashMap<String, Object>(checkout(GUEST_PHONE, "COD", v, 1));
+        body.put("governorate", " عمان ");
+        Res r = guestPost("/api/public/orders", body);
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body().get("governorate").asText()).isEqualTo("عمّان");
+    }
 }
