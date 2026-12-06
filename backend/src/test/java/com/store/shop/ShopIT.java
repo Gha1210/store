@@ -212,7 +212,7 @@ class ShopIT extends IntegrationTest {
 
         Res third = placeOrder("+962781112233", v, 1, null);   // same number, written differently
         assertThat(third.status()).isEqualTo(409);
-        assertThat(third.error()).contains("2 طلبات قيد التنفيذ");
+        assertThat(third.error()).contains("لديك طلبان قيد التنفيذ");
 
         // orders entered by staff for the same phone are neither counted nor limited
         Res staff = adminPost("/api/admin/orders", Map.of("customerName", "ليلى", "phone", GUEST_PHONE,

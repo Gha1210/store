@@ -183,7 +183,8 @@ public class ShopService {
                 + " AND deleted_at IS NULL AND status IN " + OPEN_STATUSES, new MapSqlParameterSource("p", phone),
                 Integer.class);
             if (open != null && open >= limit) {
-                throw conflict("لديك " + open + " " + (open == 1 ? "طلب" : "طلبات") + " قيد التنفيذ. "
+                String count = open == 1 ? "طلب واحد" : open == 2 ? "طلبان" : open <= 10 ? open + " طلبات" : open + " طلباً";
+                throw conflict("لديك " + count + " قيد التنفيذ. "
                     + "يمكنك طلب المزيد بعد وصولها، أو تواصلي معنا على واتساب.");
             }
         }

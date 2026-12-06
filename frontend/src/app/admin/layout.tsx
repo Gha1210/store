@@ -7,6 +7,8 @@ import "./dashboard.css";
 import "./staff.css";
 import "./finance.css";
 
+export const metadata = { title: { absolute: "AYLA Store | الإدارة" }, robots: { index: false } };
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/login");

@@ -1,6 +1,6 @@
 # Step 8: customer storefront
 
-Status: **backend and admin additions done**. The storefront pages come next.
+Status: **done**: backend, admin additions and the storefront.
 
 ## Rules (agreed with the owner, 2026-12-06)
 - **Guest checkout.** Customers order with name, phone, governorate and address. An account (phone + password)
@@ -86,8 +86,36 @@ Admin:
 
 Drop it afterwards with `DROP DATABASE store_qa WITH (FORCE)`.
 
-## Still to do in Step 8
-- Storefront pages (Arabic, right to left, built for phones, pages built on the server for SEO).
-- The staff `/login` page sends every role that isn't EMPLOYEE to `/admin`. A customer signing in there gets
-  403 on every call, so there is no leak, but they should be sent to the shop instead.
-- Step 9: rate limits on checkout, register and login.
+## Storefront (what customers see)
+The shop is now the home page (`/`). The team still signs in at `/login`, which also refuses customer accounts,
+and `/admin` and `/staff` work as before.
+
+| Address | Page |
+|---|---|
+| `/` | Home: banner, the four categories (each shows the picture of its newest piece), new arrivals, and the store's promises (delivery, inspect before paying, cash on delivery) |
+| `/c/<slug>` | One category, with sort (newest, price up, price down) and page links |
+| `/search?q=` | Search, and also "all pieces" when empty |
+| `/p/<id>` | Product: photos (those for the chosen colour first), colour and size buttons (sold-out ones greyed out), quantity, "add to bag", "only N left", a WhatsApp question link, and similar pieces |
+| `/cart` | The bag. It is saved on the customer's phone, so it survives closing the browser. When opened, it re-checks prices and stock and says what changed |
+| `/checkout` | Name, phone, governorate, address, notes; cash on delivery or CliQ (CliQ is shown only when a CliQ alias is set). It remembers a guest's address on that device |
+| `/order/<no>` | The confirmation after checkout: order number, CliQ alias with a copy button and a "send the transfer photo" WhatsApp button, progress, pieces and totals |
+| `/track` | Tracking by order number + phone |
+| `/account` | Sign in / open an account; when signed in: my orders, change name, change password, sign out |
+| `/delivery`, `/contact`, `/about` | Short pages that use only rules you agreed (no promised delivery times) |
+
+- **Search engines:** each category and product page has its own title, description and canonical link. Product
+  pages also carry structured data (price, stock). `/sitemap.xml` lists all pages and products, and `/robots.txt`
+  keeps the admin, staff, cart, checkout and account pages out of search results.
+- **Customer sign-in** uses its own cookie (`shop_token`), so the team's admin session and a test customer
+  account in the same browser never mix. The browser reaches the backend only through `/api/shop/...`, which
+  allows only the public and customer areas.
+- **Set before launch:** `SITE_URL` (the real address, for example `https://aylastore.jo`) in the frontend's
+  environment, so links in the sitemap and in shared posts point to the right place. Check the delivery fee and
+  CliQ alias in الإعدادات.
+- **Wording:** the shop talks to customers in the feminine form, like your posts. Customer-facing statuses are
+  "بانتظار التحويل", "قيد التجهيز", "مع المندوب", "تم التسليم", "ملغي" and "مُرجع".
+
+## Still to do (Step 9)
+- Rate limits on checkout, register and login.
+- An Instagram link in the footer, once you give the account address.
+- Use `next/image` for product photos when hosting is chosen (lint warns about plain `<img>`; harmless now).

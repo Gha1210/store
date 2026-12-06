@@ -6,7 +6,7 @@ import "../admin/orders.css";
 import "../admin/dashboard.css";
 import "../admin/staff.css";
 
-export const metadata = { title: "AYLA Store | فريق المتجر" };
+export const metadata = { title: { absolute: "AYLA Store | فريق المتجر" }, robots: { index: false } };
 
 /** The employee area. The backend checks every call again; this only picks the right screens. */
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
