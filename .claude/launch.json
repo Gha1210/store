@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "export JAVA_HOME=$HOME/tools/jdk21; export PATH=$JAVA_HOME/bin:$HOME/tools/maven/bin:$PATH; export JWT_SECRET=${JWT_SECRET:-local-dev-secret-$(openssl rand -hex 24)}; cd backend && mvn spring-boot:run"],
+      "port": 8080
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}
