@@ -35,10 +35,21 @@ public class OrderStaffController {
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                           @RequestParam(defaultValue = "false") boolean deletePending,
+                          @RequestParam(defaultValue = "false") boolean newWebsite,
                           @RequestParam(defaultValue = "0") int page,
                           @RequestParam(defaultValue = "25") int size) {
-        return orders.list(q, status, paymentStatus, null, createdBy, from, to, deletePending, page, size);
+        return orders.list(q, status, paymentStatus, null, createdBy, from, to, deletePending, newWebsite, page, size);
     }
+
+    /** History of a phone number, shown while entering a new order. POST so the number stays out of URLs and logs. */
+    @PostMapping("/phone-check")
+    public OrderService.PhoneCheck phoneCheck(@RequestBody java.util.Map<String, String> body) {
+        return orders.phoneCheck(body.getOrDefault("phone", ""));
+    }
+
+    /** Website orders nobody on the team has looked at yet: the badge on the orders link polls this. */
+    @GetMapping("/new-website")
+    public OrderService.NewWebsiteOrders newWebsite() { return orders.newWebsiteOrders(); }
 
     /** Delivery fee, CliQ alias, store WhatsApp, campaign names and staff names: no costs. */
     @GetMapping("/meta")

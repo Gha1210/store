@@ -30,9 +30,10 @@ public class OrderAdminController {
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                           @RequestParam(defaultValue = "false") boolean deletePending,
+                          @RequestParam(defaultValue = "false") boolean newWebsite,
                           @RequestParam(defaultValue = "0") int page,
                           @RequestParam(defaultValue = "25") int size) {
-        return orders.list(q, status, paymentStatus, source, createdBy, from, to, deletePending, page, size);
+        return orders.list(q, status, paymentStatus, source, createdBy, from, to, deletePending, newWebsite, page, size);
     }
 
     @GetMapping("/orders/meta")

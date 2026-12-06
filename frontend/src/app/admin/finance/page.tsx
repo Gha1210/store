@@ -86,6 +86,10 @@ export default function CashBoxPage() {
           <h1>الصندوق</h1>
           <div className="muted">كل دينار يدخل أو يخرج من المحل</div>
         </div>
+        {key && (
+          <a className="btn" download title="حركات المدة المختارة، في ملف يفتح في Excel"
+             href={`/api/proxy/admin/export/cash?from=${key.split("_")[0]}&to=${key.split("_")[1]}`}>تصدير Excel</a>
+        )}
       </div>
 
       {error && <div className="error flash" role="alert">{error}</div>}

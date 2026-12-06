@@ -68,3 +68,8 @@ export const shortDate = (iso: string) =>
 
 /** "from – to", or just one day when they match. */
 export const dayRange = (from: string, to: string) => (from === to ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`);
+
+/** Enough digits typed (Arabic or Latin) to be worth asking the backend about; it does the real check. */
+export function phoneDigits(raw: string): number {
+  return raw.replace(/[٠-٩]/g, "0").replace(/[۰-۹]/g, "0").replace(/\D/g, "").length;
+}

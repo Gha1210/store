@@ -21,11 +21,13 @@ public class CatalogService {
     private final MovementRepository movements;
     private final com.store.finance.FinanceService finance;
     private final NamedParameterJdbcTemplate jdbc;
+    private final com.store.common.AuditLog audit;
 
     public CatalogService(CategoryRepository categories, ProductRepository products, VariantRepository variants,
                           ImageRepository images, MovementRepository movements, NamedParameterJdbcTemplate jdbc,
-                          com.store.finance.FinanceService finance) {
+                          com.store.finance.FinanceService finance, com.store.common.AuditLog audit) {
         this.finance = finance;
+        this.audit = audit;
         this.categories = categories;
         this.products = products;
         this.variants = variants;
@@ -84,23 +86,48 @@ public class CatalogService {
         Long productId = products.saveAndFlush(draft).getId();
         if (r.variants() != null) r.variants().forEach(v -> addVariant(productId, v, adminId));
         if (r.images() != null) r.images().forEach(i -> addImage(productId, i));
+        audit.record(adminId, "PRODUCT_CREATED", "product", productId, java.util.Map.of("name", draft.getName(),
+            "variants", r.variants() == null ? 0 : r.variants().size()));
         return get(productId);
     }
 
+    /** Logs only what changed: name, prices and status (the description is not worth a log line). */
     @Transactional
-    public ProductDetail update(Long id, ProductRequest r) {
+    public ProductDetail update(Long id, ProductRequest r, Long adminId) {
         Product p = findProduct(id);
+        String oldName = p.getName();
+        java.math.BigDecimal oldWholesale = p.getWholesalePrice(), oldSale = p.getSalePrice();
+        ProductStatus oldStatus = p.getStatus();
         apply(p, r.categoryId(), r.name(), r.description(), r.wholesalePrice(), r.salePrice(), r.status());
         products.saveAndFlush(p);
+        var changes = new java.util.LinkedHashMap<String, Object>();
+        changes.put("name", p.getName());
+        if (!oldName.equals(p.getName())) changes.put("oldName", oldName);
+        if (oldSale.compareTo(p.getSalePrice()) != 0) changes.put("salePrice", java.util.List.of(oldSale, p.getSalePrice()));
+        if (oldWholesale.compareTo(p.getWholesalePrice()) != 0) {
+            changes.put("wholesalePrice", java.util.List.of(oldWholesale, p.getWholesalePrice()));
+        }
+        if (oldStatus != p.getStatus()) changes.put("status", java.util.List.of(oldStatus.name(), p.getStatus().name()));
+        audit.record(adminId, "PRODUCT_UPDATED", "product", id, changes);
         return get(id);
     }
 
     /** Soft delete: the product disappears from lists, old orders keep working. */
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, Long adminId) {
         Product p = findProduct(id);
         p.setDeletedAt(Instant.now());
         products.saveAndFlush(p);
+        audit.record(adminId, "PRODUCT_DELETED", "product", id, java.util.Map.of("name", p.getName()));
+    }
+
+    /** A colour/size added later from the product page (the ones sent with create are part of PRODUCT_CREATED). */
+    @Transactional
+    public VariantDto addVariantLogged(Long productId, VariantRequest r, Long adminId) {
+        VariantDto v = addVariant(productId, r, adminId);
+        audit.record(adminId, "VARIANT_ADDED", "product", productId,
+            java.util.Map.of("color", v.color(), "size", v.size(), "qty", v.stockQty()));
+        return v;
     }
 
     @Transactional

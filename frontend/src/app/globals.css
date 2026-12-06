@@ -297,3 +297,10 @@ select.input {
   }
   .table.stack .row-actions { justify-content: flex-start; }
 }
+
+/* count of new website orders on the orders link */
+.nav-badge {
+  margin-inline-start: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.nav.active .nav-badge { background: var(--accent); color: #fff; }

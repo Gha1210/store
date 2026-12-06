@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import {
   type Area, type OrderMeta, type OrderPage, type OrderStatus, type PaymentStatus,
@@ -23,6 +24,7 @@ export default function OrderList({ area }: { area: Area }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [deletePending, setDeletePending] = useState(false);
+  const [newWebsite, setNewWebsite] = useState(false);
   const [page, setPage] = useState(0);
   const [error, setError] = useState("");
 
@@ -36,20 +38,25 @@ export default function OrderList({ area }: { area: Area }) {
       if (from) p.set("from", from);
       if (to) p.set("to", to);
       if (deletePending) p.set("deletePending", "true");
+      if (newWebsite) p.set("newWebsite", "true");
       setData(await api<OrderPage>(`${area}/orders?${p}`));
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [area, q, status, payment, createdBy, from, to, deletePending, page]);
+  }, [area, q, status, payment, createdBy, from, to, deletePending, newWebsite, page]);
 
-  // The customers page links here with ?q=<phone> to show one customer's orders.
+  // ?q=<phone> comes from the customers page; ?new=1 from the "new website orders" badge in the sidebar.
+  const search = useSearchParams();
+  const urlQ = search.get("q");
+  const urlNew = search.get("new") === "1";
   useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get("q");
-    if (!fromUrl) return;
-    const t = setTimeout(() => setQ(fromUrl), 0);
+    const t = setTimeout(() => {
+      if (urlQ) setQ(urlQ);
+      if (urlNew) { setNewWebsite(true); setPage(0); }
+    }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [urlQ, urlNew]);
   useEffect(() => {
     api<OrderMeta>(`${area}/orders/meta`).then(setMeta).catch(() => {});
   }, [area]);
@@ -61,8 +68,9 @@ export default function OrderList({ area }: { area: Area }) {
   // Any filter change starts again from the first page.
   const filter = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(0); };
 
-  const filtered = Boolean(q || status || payment || createdBy || from || to || deletePending);
+  const filtered = Boolean(q || status || payment || createdBy || from || to || deletePending || newWebsite);
   const pages = data ? Math.max(1, Math.ceil(data.total / SIZE)) : 1;
+  const exportQuery = new URLSearchParams(Object.entries({ from, to, status }).filter(([, val]) => val)).toString();
 
   return (
     <>
@@ -76,6 +84,15 @@ export default function OrderList({ area }: { area: Area }) {
              title="ملصق لكل طلب «قيد التجهيز»، كل ملصق في صفحة">
             <Icon name="printer" size={18} />طباعة الطلبات الجديدة
           </a>
+          {area === "admin" && (
+            <details className="wa-menu export-menu">
+              <summary className="btn" title="ملف يفتح في Excel، حسب المدة والحالة المختارة (هذا الشهر إذا لم تختر مدة)">تصدير Excel</summary>
+              <div className="wa-list" role="menu">
+                <a role="menuitem" href={`/api/proxy/admin/export/orders?${exportQuery}`} download>الطلبات (طلب في كل سطر)</a>
+                <a role="menuitem" href={`/api/proxy/admin/export/order-items?${exportQuery}`} download>القطع (قطعة في كل سطر)</a>
+              </div>
+            </details>
+          )}
           <Link href={`/${area}/orders/new`} className="btn btn-primary"><Icon name="plus" size={18} />طلب جديد</Link>
         </div>
       </div>
@@ -108,9 +125,13 @@ export default function OrderList({ area }: { area: Area }) {
           <input type="checkbox" checked={deletePending} onChange={(e) => filter(setDeletePending)(e.target.checked)} />
           طلبات حذف بانتظار الموافقة
         </label>
+        <label className="check" title="من الموقع، ولم يغيّر أحد من الفريق حالتها أو دفعها أو قطعها بعد">
+          <input type="checkbox" checked={newWebsite} onChange={(e) => filter(setNewWebsite)(e.target.checked)} />
+          جديدة من الموقع لم يتعامل معها أحد
+        </label>
         {filtered && (
           <button className="btn btn-small" onClick={() => {
-            setQ(""); setStatus(""); setPayment(""); setCreatedBy(""); setFrom(""); setTo(""); setDeletePending(false); setPage(0);
+            setQ(""); setStatus(""); setPayment(""); setCreatedBy(""); setFrom(""); setTo(""); setDeletePending(false); setNewWebsite(false); setPage(0);
           }}>مسح الفلاتر</button>
         )}
       </div>

@@ -27,10 +27,11 @@ async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> 
     return NextResponse.json({ error: "Backend unreachable" }, { status: 502 });
   }
   const noBody = res.status === 204 || res.status === 304;
-  return new NextResponse(noBody ? null : await res.text(), {
-    status: res.status,
-    headers: { "Content-Type": res.headers.get("content-type") ?? "application/json" },
-  });
+  const headers: Record<string, string> = { "Content-Type": res.headers.get("content-type") ?? "application/json" };
+  const disposition = res.headers.get("content-disposition");   // spreadsheet downloads keep their file name
+  if (disposition) headers["Content-Disposition"] = disposition;
+  // bytes, not text: decoding as text would drop the BOM that tells Excel the CSV is UTF-8 (Arabic)
+  return new NextResponse(noBody ? null : await res.arrayBuffer(), { status: res.status, headers });
 }
 
 export { handler as GET, handler as POST, handler as PUT, handler as PATCH, handler as DELETE };

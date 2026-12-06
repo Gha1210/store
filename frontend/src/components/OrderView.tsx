@@ -9,6 +9,7 @@ import {
   methodLabels, paymentLabels, paymentTone, sourceLabels, statusActions, statusLabels, statusTone,
 } from "@/lib/types";
 import { dateOnly, dateTime, money, toNum, whatsapp } from "@/lib/format";
+import { waTemplates } from "@/lib/waTemplates";
 import { uploadImage } from "@/lib/upload";
 import OrderForm, { type Line, type OrderValues } from "@/components/OrderForm";
 import Icon from "@/components/Icon";
@@ -331,7 +332,14 @@ export default function OrderView({ area }: { area: Area }) {
             <div><dt>الهاتف</dt><dd>
               <a className="link" href={`tel:${o.phone}`} dir="ltr">{o.phone}</a>
               {" · "}
-              <a className="link" href={whatsapp(o.phone, `مرحباً ${o.customerName}، بخصوص طلبك رقم ${o.orderNo}`)} target="_blank" rel="noreferrer">واتساب</a>
+              <details className="wa-menu">
+                <summary className="link">واتساب</summary>
+                <div className="wa-list" role="menu">
+                  {waTemplates(o, meta?.cliqAlias).map((t) => (
+                    <a key={t.key} role="menuitem" href={whatsapp(o.phone, t.text)} target="_blank" rel="noreferrer">{t.label}</a>
+                  ))}
+                </div>
+              </details>
             </dd></div>
             <div><dt>العنوان</dt><dd>{o.governorate} — {o.address}</dd></div>
             {o.deliveryDate && <div><dt>موعد التوصيل</dt><dd>{dateOnly(o.deliveryDate)}</dd></div>}

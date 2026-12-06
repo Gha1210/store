@@ -200,3 +200,22 @@ export type Customer = {
 export type CustomerPage = { items: Customer[]; total: number; page: number; size: number };
 
 export type AdminAccount = { id: number; fullName: string; phone: string; status: string; createdAt: string; me: boolean };
+
+/** /api/admin/reports/products: orders created in the period, cancelled ones left out of "ordered". */
+export type ReportVariant = { id: number; color: string; size: string; stock: number; ordered: number; delivered: number; returned: number };
+export type ReportProduct = {
+  id: number; name: string; category: string; deleted: boolean; stock: number; ordered: number; delivered: number;
+  returned: number; revenue: number; profit: number; lastOrderedAt: string | null; variants: ReportVariant[];
+};
+export type ProductReport = { from: string; to: string; products: ReportProduct[] };
+
+/** Share of settled pieces (delivered or sent back) that came back; null when nothing settled yet. */
+export const returnRate = (p: { delivered: number; returned: number }) =>
+  p.delivered + p.returned === 0 ? null : p.returned / (p.delivered + p.returned);
+
+/** /api/staff/orders/phone-check: what the team knows about a phone before entering an order. */
+export type PhoneCheck = {
+  phone: string; orders: number; open: number; delivered: number; returned: number; cancelled: number;
+  blocked: boolean; blockReason: string | null; hasAccount: boolean;
+  lastName: string | null; lastGovernorate: string | null; lastAddress: string | null; lastOrderNo: string | null; lastAt: string | null;
+};

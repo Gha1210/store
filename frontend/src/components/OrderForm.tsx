@@ -6,6 +6,7 @@ import { type Area, GOVERNORATES, Option, PaymentMethod, VariantOption, methodLa
 import { money, toNum } from "@/lib/format";
 import Icon from "@/components/Icon";
 import { ColorName, Price, SizeTag, Stock } from "@/components/Garment";
+import PhoneHistory from "@/components/PhoneHistory";
 
 /** One line on the order. `max` is the stock we may still take (unknown for lines already saved on the order). */
 export type Line = {
@@ -106,6 +107,8 @@ export default function OrderForm({ area, initialValues = emptyValues, initialLi
         <div className="form-grid">
           <label className="field">الاسم<input className="input" value={v.customerName} onChange={(e) => set({ customerName: e.target.value })} autoComplete="off" /></label>
           <label className="field">الهاتف<input className="input" value={v.phone} onChange={(e) => set({ phone: e.target.value })} inputMode="tel" dir="ltr" placeholder="07XXXXXXXX" autoComplete="off" /></label>
+          {/* new orders only: an existing order's own history would just count itself */}
+          {initialLines.length === 0 && <PhoneHistory phone={v.phone} onFill={set} />}
           <label className="field">المحافظة
             <select className="input" value={v.governorate} onChange={(e) => set({ governorate: e.target.value })}>
               {/* keep an old value that is not in the list (e.g. typed by a former version) */}

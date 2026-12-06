@@ -38,20 +38,21 @@ public class CatalogAdminController {
     }
 
     @PutMapping("/products/{id}")
-    public ProductDetail update(@PathVariable Long id, @Valid @RequestBody ProductRequest r) {
-        return catalog.update(id, r);
+    public ProductDetail update(@PathVariable Long id, @Valid @RequestBody ProductRequest r,
+                                @AuthenticationPrincipal AuthUser admin) {
+        return catalog.update(id, r, admin.id());
     }
 
     @DeleteMapping("/products/{id}")
-    public Map<String, Boolean> delete(@PathVariable Long id) {
-        catalog.delete(id);
+    public Map<String, Boolean> delete(@PathVariable Long id, @AuthenticationPrincipal AuthUser admin) {
+        catalog.delete(id, admin.id());
         return Map.of("ok", true);
     }
 
     @PostMapping("/products/{id}/variants")
     public VariantDto addVariant(@PathVariable Long id, @Valid @RequestBody VariantRequest r,
                                  @AuthenticationPrincipal AuthUser admin) {
-        return catalog.addVariant(id, r, admin.id());
+        return catalog.addVariantLogged(id, r, admin.id());
     }
 
     @PutMapping("/variants/{id}")

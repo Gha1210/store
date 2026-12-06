@@ -57,8 +57,66 @@ public class OrderService {
     // reads
     // =====================================================================
 
+    /**
+     * A website order nobody on the team has touched yet: still waiting (payment or preparing), with no status
+     * change, edit or payment change by a team member. The "new" badge on the orders link counts these.
+     */
+    static final String UNTOUCHED_WEBSITE = """
+        o.source = 'WEBSITE' AND o.status IN ('PENDING_PAYMENT', 'PREPARING') AND o.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM order_status_history h JOIN users t ON t.id = h.changed_by
+                        WHERE h.order_id = o.id AND t.role IN ('ADMIN', 'EMPLOYEE'))
+        AND NOT EXISTS (SELECT 1 FROM audit_logs a JOIN users t ON t.id = a.actor_id
+                        WHERE a.entity = 'order' AND a.entity_id = o.id AND t.role IN ('ADMIN', 'EMPLOYEE'))
+        """;
+
+    public record NewWebsiteOrders(long count, Instant newestAt) {}
+
+    /** What the team knows about a phone before entering an order for it. No money beyond what staff already see. */
+    public record PhoneCheck(String phone, long orders, long open, long delivered, long returned, long cancelled,
+                             boolean blocked, String blockReason, boolean hasAccount,
+                             String lastName, String lastGovernorate, String lastAddress, String lastOrderNo, Instant lastAt) {}
+
+    private record LastOrder(String name, String governorate, String address, String orderNo, Instant at) {}
+
+    public PhoneCheck phoneCheck(String raw) {
+        String phone = Phones.normalize(raw);
+        if (!phone.matches("07\\d{8}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "رقم الهاتف يجب أن يكون بصيغة 07XXXXXXXX");
+        var p = new MapSqlParameterSource("p", phone);
+        return jdbc.query("""
+            SELECT COUNT(o.id) AS orders,
+                   COUNT(o.id) FILTER (WHERE o.status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED')) AS open,
+                   COUNT(o.id) FILTER (WHERE o.status = 'DELIVERED') AS delivered,
+                   COUNT(o.id) FILTER (WHERE o.status IN ('RETURNED', 'REFUSED')) AS returned,
+                   COUNT(o.id) FILTER (WHERE o.status = 'CANCELLED') AS cancelled,
+                   (SELECT b.reason FROM blocked_phones b WHERE b.phone = :p) AS block_reason,
+                   EXISTS (SELECT 1 FROM blocked_phones b WHERE b.phone = :p) AS blocked,
+                   EXISTS (SELECT 1 FROM users u WHERE u.phone = :p AND u.role = 'CUSTOMER' AND u.deleted_at IS NULL) AS has_account
+            FROM orders o WHERE o.phone = :p AND o.deleted_at IS NULL
+            """, p, rs -> {
+                rs.next();
+                List<LastOrder> last = jdbc.query("""
+                    SELECT customer_name, governorate, address, order_no, created_at FROM orders
+                    WHERE phone = :p AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1
+                    """, p, (r, n) -> new LastOrder(r.getString(1), r.getString(2), r.getString(3), r.getString(4),
+                        r.getTimestamp(5).toInstant()));
+                LastOrder l = last.isEmpty() ? new LastOrder(null, null, null, null, null) : last.get(0);
+                return new PhoneCheck(phone, rs.getLong("orders"), rs.getLong("open"), rs.getLong("delivered"),
+                    rs.getLong("returned"), rs.getLong("cancelled"), rs.getBoolean("blocked"), rs.getString("block_reason"),
+                    rs.getBoolean("has_account"), l.name(), l.governorate(), l.address(), l.orderNo(), l.at());
+            });
+    }
+
+    public NewWebsiteOrders newWebsiteOrders() {
+        return jdbc.query("SELECT COUNT(*) AS n, MAX(o.created_at) AS newest FROM orders o WHERE " + UNTOUCHED_WEBSITE,
+            new MapSqlParameterSource(), rs -> {
+                rs.next();
+                var t = rs.getTimestamp("newest");
+                return new NewWebsiteOrders(rs.getLong("n"), t == null ? null : t.toInstant());
+            });
+    }
+
     public OrderPage list(String q, String status, String paymentStatus, String source, Long createdBy,
-                          LocalDate from, LocalDate to, boolean deletePending, int page, int size) {
+                          LocalDate from, LocalDate to, boolean deletePending, boolean newWebsite, int page, int size) {
         int safeSize = Math.min(Math.max(size, 1), 100);
         int safePage = Math.max(page, 0);
         String where = """
@@ -74,7 +132,7 @@ public class OrderService {
                    OR o.phone LIKE CAST(:qPhone AS TEXT))
               AND (:deletePending = FALSE OR EXISTS (SELECT 1 FROM approval_requests a
                    WHERE a.order_id = o.id AND a.type = 'DELETE_ORDER' AND a.status = 'PENDING'))
-            """;
+            """ + (newWebsite ? " AND " + UNTOUCHED_WEBSITE : "");
         String qTrim = q == null ? "" : q.trim();
         var params = new MapSqlParameterSource()
             .addValue("status", blankToNull(status), Types.VARCHAR)
