@@ -24,12 +24,14 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/admin/settings")
 public class SettingsAdminController {
 
-    public record Settings(BigDecimal deliveryFee, String cliqAlias, String storeWhatsapp) {}
+    public record Settings(BigDecimal deliveryFee, String cliqAlias, String storeWhatsapp, int maxOpenOrders) {}
 
     public record SettingsRequest(@NotNull @DecimalMin("0.00") @DecimalMax("999.99") @Digits(integer = 3, fraction = 2)
                                   BigDecimal deliveryFee,
                                   @Size(max = 60) String cliqAlias,
-                                  @Size(max = 20) String storeWhatsapp) {}
+                                  @Size(max = 20) String storeWhatsapp,
+                                  /** website orders one phone may have open at once; 0 = no limit, null = unchanged */
+                                  @Min(0) @Max(50) Integer maxOpenOrders) {}
 
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditLog audit;
@@ -49,7 +51,13 @@ public class SettingsAdminController {
         } catch (RuntimeException e) {
             fee = BigDecimal.ZERO.setScale(2);
         }
-        return new Settings(fee, s.getOrDefault("cliq_alias", ""), s.getOrDefault("store_whatsapp", ""));
+        int maxOpen;
+        try {
+            maxOpen = Math.max(0, Integer.parseInt(s.getOrDefault("max_open_orders", "0").trim()));
+        } catch (RuntimeException e) {
+            maxOpen = 0;
+        }
+        return new Settings(fee, s.getOrDefault("cliq_alias", ""), s.getOrDefault("store_whatsapp", ""), maxOpen);
     }
 
     @PutMapping
@@ -63,6 +71,7 @@ public class SettingsAdminController {
         put("delivery_fee", r.deliveryFee().setScale(2).toPlainString());
         put("cliq_alias", r.cliqAlias() == null ? "" : r.cliqAlias().trim());
         put("store_whatsapp", whatsapp);
+        if (r.maxOpenOrders() != null) put("max_open_orders", r.maxOpenOrders().toString());
         Settings after = get();
         audit.record(admin.id(), "SETTINGS_UPDATED", "app_settings", null, Map.of("before", before, "after", after));
         return after;

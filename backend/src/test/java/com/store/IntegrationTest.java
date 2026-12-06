@@ -65,12 +65,13 @@ public abstract class IntegrationTest {
             TRUNCATE users, employee_profiles, work_schedules, leave_requests, products, product_images,
                      product_variants, stock_movements, orders, order_items, order_status_history,
                      approval_requests, ad_campaigns, announcements, audit_logs, reviews, complaints,
-                     order_day_counters, cash_entries
+                     order_day_counters, cash_entries, blocked_phones
             RESTART IDENTITY CASCADE
             """);
         db.update("UPDATE app_settings SET value = '0.00' WHERE key = 'delivery_fee'");
         db.update("UPDATE app_settings SET value = '' WHERE key = 'cliq_alias'");
         db.update("UPDATE app_settings SET value = '0777208145' WHERE key = 'store_whatsapp'");
+        db.update("UPDATE app_settings SET value = '2' WHERE key = 'max_open_orders'");
         adminId = createUser("ADMIN", "Test Admin", ADMIN_PHONE);
         staffId = createUser("EMPLOYEE", "Test Staff", STAFF_PHONE);
         tokens.clear();

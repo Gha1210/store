@@ -35,6 +35,8 @@ public class SecurityConfig {
                 // forward is treated as anonymous and every error turns into a 401
                 .requestMatchers("/api/health", "/api/auth/login", "/error").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()   // local dev images only
+                .requestMatchers("/api/public/**").permitAll()                // storefront, guests welcome
+                .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/staff/**").hasAnyRole("ADMIN", "EMPLOYEE")
                 .anyRequest().authenticated())

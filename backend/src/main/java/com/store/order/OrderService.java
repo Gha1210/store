@@ -229,7 +229,40 @@ public class OrderService {
     public OrderDetail create(OrderRequest r, AuthUser actor) {
         String phone = checkPhone(r.phone());
         checkCampaign(r.adCampaignId());
-        Map<Long, Integer> wanted = mergeItems(r.items());
+        BigDecimal fee = r.deliveryFee() != null ? r.deliveryFee().setScale(2, RoundingMode.HALF_UP)
+            : deliveryFee(setting("delivery_fee"));
+        Long orderId = insert(new Draft(actor.role() == Role.ADMIN ? "ADMIN" : "EMPLOYEE", actor.id(),
+            customerIdFor(phone), r.adCampaignId(), r.customerName(), phone, r.governorate(), r.address(),
+            r.deliveryDate(), r.paymentMethod(), fee, r.notes(), r.items(), false, null), "إنشاء الطلب");
+        return get(orderId);
+    }
+
+    /**
+     * Checkout on the website. The caller (ShopService) has already checked the phone is allowed and under the
+     * open-order limit, inside the same transaction. Only ACTIVE products in active categories can be bought,
+     * the fee always comes from settings, and when expectedItemsTotal is given the order is refused if the
+     * prices changed since the customer looked at the cart.
+     *
+     * @param customerId the signed-in customer, or null for a guest
+     * @return the new order's id
+     */
+    @Transactional
+    public Long createFromWebsite(String customerName, String phone, String governorate, String address,
+                                  PaymentMethod method, String notes, List<OrderItemRequest> items,
+                                  Long customerId, BigDecimal expectedItemsTotal) {
+        return insert(new Draft("WEBSITE", null, customerId, null, customerName, checkPhone(phone), governorate,
+            address, null, method, deliveryFee(setting("delivery_fee")), notes, items, true, expectedItemsTotal),
+            "طلب من الموقع");
+    }
+
+    /** Everything a new order needs; phone is already normalised. */
+    private record Draft(String source, Long createdBy, Long customerId, Long campaignId, String customerName,
+                         String phone, String governorate, String address, LocalDate deliveryDate,
+                         PaymentMethod method, BigDecimal fee, String notes, List<OrderItemRequest> items,
+                         boolean storefront, BigDecimal expectedItemsTotal) {}
+
+    private Long insert(Draft d, String historyNote) {
+        Map<Long, Integer> wanted = mergeItems(d.items());
         Map<Long, ProductVariant> locked = lock(wanted.keySet());
         Map<Long, ProductRow> products = products(locked.values());
 
@@ -238,6 +271,7 @@ public class OrderService {
         for (var e : wanted.entrySet()) {
             ProductVariant v = locked.get(e.getKey());
             ProductRow p = products.get(v.getProductId());
+            if (d.storefront() && (p.deleted || !p.onSale)) throw conflict("القطعة \"" + p.name + "\" لم تعد متوفرة");
             if (p.deleted) throw bad("الموديل \"" + p.name + "\" محذوف ولا يمكن طلبه");
             if (v.getStockQty() < e.getValue()) short_.add(shortMessage(p.name, v, v.getStockQty()));
         }
@@ -248,10 +282,11 @@ public class OrderService {
             itemsTotal = itemsTotal.add(products.get(locked.get(e.getKey()).getProductId()).salePrice
                 .multiply(BigDecimal.valueOf(e.getValue())));
         }
-        BigDecimal fee = r.deliveryFee() != null ? r.deliveryFee().setScale(2, RoundingMode.HALF_UP)
-            : deliveryFee(setting("delivery_fee"));
-        OrderStatus status = r.paymentMethod() == PaymentMethod.CLIQ ? OrderStatus.PENDING_PAYMENT : OrderStatus.PREPARING;
-        PaymentStatus payment = r.paymentMethod() == PaymentMethod.CLIQ ? PaymentStatus.AWAITING_TRANSFER : PaymentStatus.UNPAID;
+        if (d.expectedItemsTotal() != null && d.expectedItemsTotal().compareTo(itemsTotal) != 0) {
+            throw conflict("تغيّر سعر بعض القطع. راجعي السلة قبل تأكيد الطلب");
+        }
+        OrderStatus status = d.method() == PaymentMethod.CLIQ ? OrderStatus.PENDING_PAYMENT : OrderStatus.PREPARING;
+        PaymentStatus payment = d.method() == PaymentMethod.CLIQ ? PaymentStatus.AWAITING_TRANSFER : PaymentStatus.UNPAID;
 
         Long orderId = jdbc.queryForObject("""
             INSERT INTO orders (order_no, source, customer_id, created_by, ad_campaign_id, customer_name, phone,
@@ -262,30 +297,30 @@ public class OrderService {
             RETURNING id
             """, new MapSqlParameterSource()
             .addValue("no", nextOrderNo())
-            .addValue("source", actor.role() == Role.ADMIN ? "ADMIN" : "EMPLOYEE")
-            .addValue("customerId", customerIdFor(phone), Types.BIGINT)
-            .addValue("createdBy", actor.id())
-            .addValue("campaign", r.adCampaignId(), Types.BIGINT)
-            .addValue("name", r.customerName().trim())
-            .addValue("phone", phone)
-            .addValue("gov", r.governorate().trim())
-            .addValue("address", r.address().trim())
-            .addValue("deliveryDate", r.deliveryDate(), Types.DATE)
+            .addValue("source", d.source())
+            .addValue("customerId", d.customerId(), Types.BIGINT)
+            .addValue("createdBy", d.createdBy(), Types.BIGINT)
+            .addValue("campaign", d.campaignId(), Types.BIGINT)
+            .addValue("name", d.customerName().trim())
+            .addValue("phone", d.phone())
+            .addValue("gov", d.governorate().trim())
+            .addValue("address", d.address().trim())
+            .addValue("deliveryDate", d.deliveryDate(), Types.DATE)
             .addValue("status", status.name())
-            .addValue("method", r.paymentMethod().name())
+            .addValue("method", d.method().name())
             .addValue("payment", payment.name())
             .addValue("itemsTotal", itemsTotal)
-            .addValue("fee", fee)
-            .addValue("grand", itemsTotal.add(fee))
-            .addValue("notes", blankToNull(r.notes()), Types.VARCHAR), Long.class);
+            .addValue("fee", d.fee())
+            .addValue("grand", itemsTotal.add(d.fee()))
+            .addValue("notes", blankToNull(d.notes()), Types.VARCHAR), Long.class);
 
         for (var e : wanted.entrySet()) {
             ProductVariant v = locked.get(e.getKey());
             insertItem(orderId, v, products.get(v.getProductId()), e.getValue());
-            moveStock(v, -e.getValue(), StockReason.ORDER_CREATED, orderId, actor.id(), null);
+            moveStock(v, -e.getValue(), StockReason.ORDER_CREATED, orderId, d.createdBy(), null);
         }
-        history(orderId, null, status, actor.id(), "إنشاء الطلب");
-        return get(orderId);
+        history(orderId, null, status, d.createdBy(), historyNote);
+        return orderId;
     }
 
     @Transactional
@@ -563,7 +598,7 @@ public class OrderService {
             VALUES (:o, :from, :to, :u, :note)
             """, new MapSqlParameterSource().addValue("o", orderId)
             .addValue("from", from == null ? null : from.name(), Types.VARCHAR).addValue("to", to.name())
-            .addValue("u", actorId).addValue("note", note, Types.VARCHAR));
+            .addValue("u", actorId, Types.BIGINT).addValue("note", note, Types.VARCHAR));
     }
 
     /** A-YYMMDD-NNN. The upsert takes a row lock on today's counter, so concurrent orders get different numbers. */
@@ -588,10 +623,14 @@ public class OrderService {
         Set<Long> ids = vs.stream().map(ProductVariant::getProductId).collect(Collectors.toSet());
         if (ids.isEmpty()) return Map.of();
         Map<Long, ProductRow> m = new HashMap<>();
-        jdbc.query("SELECT id, name, sale_price, wholesale_price, deleted_at FROM products WHERE id IN (:ids)",
-            new MapSqlParameterSource("ids", ids), rs -> {
+        jdbc.query("""
+            SELECT p.id, p.name, p.sale_price, p.wholesale_price, p.deleted_at,
+                   (p.status = 'ACTIVE' AND c.active) AS on_sale
+            FROM products p JOIN categories c ON c.id = p.category_id WHERE p.id IN (:ids)
+            """, new MapSqlParameterSource("ids", ids), rs -> {
                 m.put(rs.getLong("id"), new ProductRow(rs.getString("name"), rs.getBigDecimal("sale_price"),
-                    rs.getBigDecimal("wholesale_price"), rs.getTimestamp("deleted_at") != null));
+                    rs.getBigDecimal("wholesale_price"), rs.getTimestamp("deleted_at") != null,
+                    rs.getBoolean("on_sale")));
             });
         return m;
     }
@@ -665,7 +704,8 @@ public class OrderService {
     static String blankToNull(String s) { return s == null || s.isBlank() ? null : s.trim(); }
 
     // ---- row holders ----
-    private record ProductRow(String name, BigDecimal salePrice, BigDecimal wholesalePrice, boolean deleted) {}
+    private record ProductRow(String name, BigDecimal salePrice, BigDecimal wholesalePrice, boolean deleted,
+                              boolean onSale) {}
 
     private record ItemRow(Long id, Long variantId, int qty) {
         ItemRow(ResultSet rs) throws SQLException { this(rs.getLong("id"), rs.getLong("variant_id"), rs.getInt("qty")); }
