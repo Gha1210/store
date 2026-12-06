@@ -33,23 +33,23 @@ public class ActivityAdminController {
 
     private static final String FEED = """
         WITH raw AS (
-            SELECT 'a' || a.id AS key, a.created_at AS at, a.actor_id, a.action, a.entity, a.entity_id,
-                   a.details::text AS details
+            SELECT CONCAT('a', a.id) AS `key`, a.created_at AS at, a.actor_id, a.action, a.entity, a.entity_id,
+                   CONVERT(a.details USING utf8mb4) COLLATE utf8mb4_unicode_ci AS details
             FROM audit_logs a
             UNION ALL
-            SELECT 'h' || h.id, h.changed_at, h.changed_by,
+            SELECT CONCAT('h', h.id), h.changed_at, h.changed_by,
                    CASE WHEN h.from_status IS NULL THEN 'ORDER_CREATED' ELSE 'ORDER_STATUS' END, 'order', h.order_id,
-                   jsonb_strip_nulls(jsonb_build_object('from', h.from_status, 'to', h.to_status, 'note', h.note))::text
+                   CONVERT(JSON_OBJECT('from', h.from_status, 'to', h.to_status, 'note', h.note) USING utf8mb4) COLLATE utf8mb4_unicode_ci
             FROM order_status_history h
             UNION ALL
-            SELECT 'm' || m.id, m.created_at, m.created_by,
+            SELECT CONCAT('m', m.id), m.created_at, m.created_by,
                    CASE m.reason WHEN 'RESTOCK' THEN 'STOCK_RESTOCK' ELSE 'STOCK_ADJUST' END, 'product', v.product_id,
-                   jsonb_strip_nulls(jsonb_build_object('color', v.color, 'size', v.size, 'delta', m.delta, 'note', m.note))::text
+                   CONVERT(JSON_OBJECT('color', v.color, 'size', v.size, 'delta', m.delta, 'note', m.note) USING utf8mb4) COLLATE utf8mb4_unicode_ci
             FROM stock_movements m JOIN product_variants v ON v.id = m.variant_id
             WHERE m.reason IN ('RESTOCK', 'MANUAL_ADJUST')
             UNION ALL
-            SELECT 'r' || r.id, r.created_at, r.requested_by, 'DELETE_REQUESTED', 'order', r.order_id,
-                   jsonb_strip_nulls(jsonb_build_object('reason', r.reason))::text
+            SELECT CONCAT('r', r.id), r.created_at, r.requested_by, 'DELETE_REQUESTED', 'order', r.order_id,
+                   CONVERT(JSON_OBJECT('reason', r.reason) USING utf8mb4) COLLATE utf8mb4_unicode_ci
             FROM approval_requests r
         ), feed AS (
             SELECT raw.*,
@@ -78,13 +78,13 @@ public class ActivityAdminController {
         """;
 
     private static final String WHERE = """
-        WHERE (CAST(:grp AS TEXT) IS NULL OR f.grp = CAST(:grp AS TEXT))
-          AND (CAST(:actor AS BIGINT) IS NULL
-               OR (CAST(:actor AS BIGINT) = 0 AND f.actor_id IS NULL)
-               OR f.actor_id = CAST(:actor AS BIGINT))
-          AND (CAST(:from AS DATE) IS NULL OR f.at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman'))
-          AND (CAST(:to AS DATE) IS NULL OR f.at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman'))
-          AND (CAST(:q AS TEXT) IS NULL OR f.label ILIKE CAST(:q AS TEXT) OR f.details ILIKE CAST(:q AS TEXT))
+        WHERE (:grp IS NULL OR f.grp = :grp)
+          AND (:actor IS NULL
+               OR (:actor = 0 AND f.actor_id IS NULL)
+               OR f.actor_id = :actor)
+          AND (CAST(:from AS DATE) IS NULL OR f.at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00'))
+          AND (CAST(:to AS DATE) IS NULL OR f.at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00'))
+          AND (:q IS NULL OR f.label LIKE :q OR f.details LIKE :q)
         """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -117,7 +117,7 @@ public class ActivityAdminController {
             .addValue("limit", s).addValue("offset", (long) p * s);
         Long total = jdbc.queryForObject(FEED + "SELECT COUNT(*) FROM feed f " + WHERE, params, Long.class);
         List<Entry> items = jdbc.query(FEED + "SELECT * FROM feed f " + WHERE
-            + " ORDER BY f.at DESC, f.key DESC LIMIT :limit OFFSET :offset", params, (rs, n) -> new Entry(
+            + " ORDER BY f.at DESC, f.`key` DESC LIMIT :limit OFFSET :offset", params, (rs, n) -> new Entry(
                 rs.getString("key"), rs.getTimestamp("at").toInstant(), rs.getObject("actor_id", Long.class),
                 rs.getString("actor_name"), rs.getString("actor_role"), rs.getString("action"), rs.getString("grp"),
                 rs.getString("entity"), rs.getObject("entity_id", Long.class), rs.getString("label"),
@@ -138,7 +138,12 @@ public class ActivityAdminController {
     private JsonNode parse(String text) {
         if (text == null) return null;
         try {
-            return json.readTree(text);
+            JsonNode node = json.readTree(text);
+            // JSON_OBJECT keeps empty fields as null; drop them so the page only shows what was filled in
+            if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode o) {
+                o.properties().removeIf(e -> e.getValue().isNull());
+            }
+            return node;
         } catch (Exception e) {
             return null;
         }

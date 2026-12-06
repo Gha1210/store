@@ -5,6 +5,6 @@ INSERT INTO categories (name, slug, sort_order) VALUES
   ('تريننغ',  'tracksuits', 4);
 
 -- Placeholder values: change them from the admin settings later
-INSERT INTO app_settings (key, value) VALUES
+INSERT INTO app_settings (`key`, value) VALUES
   ('delivery_fee', '0.00'),
   ('cliq_alias',   '');

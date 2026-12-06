@@ -44,7 +44,7 @@ public class SettingsAdminController {
     @GetMapping
     public Settings get() {
         Map<String, String> s = new HashMap<>();
-        jdbc.query("SELECT key, value FROM app_settings", rs -> { s.put(rs.getString(1), rs.getString(2)); });
+        jdbc.query("SELECT `key`, value FROM app_settings", rs -> { s.put(rs.getString(1), rs.getString(2)); });
         BigDecimal fee;
         try {
             fee = new BigDecimal(s.getOrDefault("delivery_fee", "0").trim()).setScale(2);
@@ -79,8 +79,8 @@ public class SettingsAdminController {
 
     private void put(String key, String value) {
         jdbc.update("""
-            INSERT INTO app_settings (key, value) VALUES (:k, :v)
-            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+            INSERT INTO app_settings (`key`, value) VALUES (:k, :v)
+            ON DUPLICATE KEY UPDATE value = VALUES(value)
             """, new MapSqlParameterSource().addValue("k", key).addValue("v", value));
     }
 }

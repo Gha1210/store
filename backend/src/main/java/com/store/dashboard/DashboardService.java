@@ -45,10 +45,10 @@ public class DashboardService {
               AND o.status IN ('DELIVERED', 'RETURNED', 'REFUSED')
               AND COALESCE((SELECT MAX(h.changed_at) FROM order_status_history h
                             WHERE h.order_id = o.id AND h.to_status = o.status), o.updated_at)
-                  >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
+                  >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00')
               AND COALESCE((SELECT MAX(h.changed_at) FROM order_status_history h
                             WHERE h.order_id = o.id AND h.to_status = o.status), o.updated_at)
-                  < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
+                  < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
         )
         """;
 
@@ -84,12 +84,12 @@ public class DashboardService {
     private Profit profit(MapSqlParameterSource p, LocalDate from, LocalDate to) {
         record Settled(long delivered, long returned, long refused, BigDecimal fees, BigDecimal costs, long missing) {}
         Settled s = jdbc.queryForObject(SETTLED + """
-            SELECT COUNT(*) FILTER (WHERE status = 'DELIVERED') AS delivered,
-                   COUNT(*) FILTER (WHERE status = 'RETURNED')  AS returned,
-                   COUNT(*) FILTER (WHERE status = 'REFUSED')   AS refused,
+            SELECT COUNT(CASE WHEN status = 'DELIVERED' THEN 1 END) AS delivered,
+                   COUNT(CASE WHEN status = 'RETURNED' THEN 1 END)  AS returned,
+                   COUNT(CASE WHEN status = 'REFUSED' THEN 1 END)   AS refused,
                    COALESCE(SUM(delivery_fee), 0)               AS fees,
                    COALESCE(SUM(delivery_cost), 0)              AS costs,
-                   COUNT(*) FILTER (WHERE delivery_cost IS NULL) AS missing
+                   COUNT(CASE WHEN delivery_cost IS NULL THEN 1 END) AS missing
             FROM settled
             """, p, (rs, i) -> new Settled(rs.getLong("delivered"), rs.getLong("returned"), rs.getLong("refused"),
                 rs.getBigDecimal("fees"), rs.getBigDecimal("costs"), rs.getLong("missing")));
@@ -107,7 +107,7 @@ public class DashboardService {
         String days = MoneySql.overlapDays("CAST(:from AS DATE)", "CAST(:to AS DATE)");
         record Ads(BigDecimal cost, long campaigns) {}
         Ads ads = jdbc.queryForObject("WITH " + MoneySql.CAMPAIGN_DAYS + " SELECT COALESCE(SUM(d.rate * " + days
-            + "), 0) AS cost, COUNT(*) FILTER (WHERE " + days + " > 0) AS campaigns FROM campaign_days d",
+            + "), 0) AS cost, COUNT(CASE WHEN " + days + " > 0 THEN 1 END) AS campaigns FROM campaign_days d",
             p, (rs, i) -> new Ads(rs.getBigDecimal("cost"), rs.getLong("campaigns")));
 
         BigDecimal[] paid = finance.salariesAndExpenses(from, to);
@@ -122,13 +122,13 @@ public class DashboardService {
     private OrderCounts orderCounts(MapSqlParameterSource p) {
         return jdbc.queryForObject("""
             SELECT COUNT(*) AS created,
-                   COUNT(*) FILTER (WHERE status = 'CANCELLED') AS cancelled,
-                   COUNT(*) FILTER (WHERE status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED')) AS open,
-                   COUNT(*) FILTER (WHERE status IN ('DELIVERED', 'RETURNED', 'REFUSED')) AS settled
+                   COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) AS cancelled,
+                   COUNT(CASE WHEN status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED') THEN 1 END) AS open,
+                   COUNT(CASE WHEN status IN ('DELIVERED', 'RETURNED', 'REFUSED') THEN 1 END) AS settled
             FROM orders
             WHERE deleted_at IS NULL
-              AND created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
-              AND created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
+              AND created_at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00')
+              AND created_at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
             """, p, (rs, i) -> new OrderCounts(rs.getLong("created"), rs.getLong("cancelled"),
                 rs.getLong("open"), rs.getLong("settled")));
     }
@@ -138,8 +138,8 @@ public class DashboardService {
         jdbc.query("""
             SELECT status, COUNT(*) AS n FROM orders
             WHERE deleted_at IS NULL
-              AND created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
-              AND created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
+              AND created_at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00')
+              AND created_at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
             GROUP BY status
             """, p, rs -> { n.put(rs.getString("status"), rs.getLong("n")); });
         return Arrays.stream(OrderStatus.values()).map(st -> new StatusCount(st.name(), n.getOrDefault(st.name(), 0L))).toList();
@@ -147,9 +147,9 @@ public class DashboardService {
 
     private Pipeline pipeline() {
         return jdbc.queryForObject("""
-            SELECT COUNT(*) FILTER (WHERE status = 'PENDING_PAYMENT') AS pending_payment,
-                   COUNT(*) FILTER (WHERE status = 'PREPARING')       AS preparing,
-                   COUNT(*) FILTER (WHERE status = 'SHIPPED')         AS shipped,
+            SELECT COUNT(CASE WHEN status = 'PENDING_PAYMENT' THEN 1 END) AS pending_payment,
+                   COUNT(CASE WHEN status = 'PREPARING' THEN 1 END)       AS preparing,
+                   COUNT(CASE WHEN status = 'SHIPPED' THEN 1 END)         AS shipped,
                    (SELECT COUNT(*) FROM approval_requests a JOIN orders d ON d.id = a.order_id
                     WHERE a.type = 'DELETE_ORDER' AND a.status = 'PENDING' AND d.deleted_at IS NULL) AS pending_deletes
             FROM orders

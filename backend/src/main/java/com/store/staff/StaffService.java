@@ -1,5 +1,6 @@
 package com.store.staff;
 
+import com.store.common.Sql;
 import com.store.common.AuditLog;
 import com.store.security.AuthUser;
 import com.store.staff.StaffDtos.*;
@@ -73,11 +74,10 @@ public class StaffService {
     @Transactional
     public Employee create(EmployeeCreate r, AuthUser admin) {
         String phone = checkPhone(r.phone(), null);
-        Long id = jdbc.queryForObject("""
+        Long id = Sql.insert(jdbc, """
             INSERT INTO users (role, full_name, phone, password_hash) VALUES ('EMPLOYEE', :name, :phone, :hash)
-            RETURNING id
             """, new MapSqlParameterSource().addValue("name", r.fullName().trim()).addValue("phone", phone)
-            .addValue("hash", encoder.encode(r.password())), Long.class);
+            .addValue("hash", encoder.encode(r.password())));
         jdbc.update("INSERT INTO employee_profiles (user_id, hired_at, notes, salary) VALUES (:id, :hired, :notes, :salary)",
             new MapSqlParameterSource().addValue("id", id).addValue("hired", r.hiredAt())
                 .addValue("notes", blankToNull(r.notes())).addValue("salary", r.salary()));
@@ -93,7 +93,7 @@ public class StaffService {
             new MapSqlParameterSource().addValue("name", r.fullName().trim()).addValue("phone", phone).addValue("id", id));
         jdbc.update("""
             INSERT INTO employee_profiles (user_id, hired_at, notes, salary) VALUES (:id, :hired, :notes, :salary)
-            ON CONFLICT (user_id) DO UPDATE SET hired_at = EXCLUDED.hired_at, notes = EXCLUDED.notes, salary = EXCLUDED.salary
+            ON DUPLICATE KEY UPDATE hired_at = VALUES(hired_at), notes = VALUES(notes), salary = VALUES(salary)
             """, new MapSqlParameterSource().addValue("id", id).addValue("hired", r.hiredAt())
             .addValue("notes", blankToNull(r.notes())).addValue("salary", r.salary()));
         var details = new HashMap<String, Object>(Map.of("name", r.fullName().trim(), "phone", phone));
@@ -129,7 +129,7 @@ public class StaffService {
     public void delete(Long id, AuthUser admin) {
         Employee e = get(id);
         jdbc.update("""
-            UPDATE users SET deleted_at = now(), status = 'DISABLED', phone = LEFT(phone, 10) || '~' || id
+            UPDATE users SET deleted_at = now(), status = 'DISABLED', phone = CONCAT(LEFT(phone, 10), '~', id)
             WHERE id = :id
             """, new MapSqlParameterSource("id", id));
         jdbc.update("UPDATE leave_requests SET status = 'REJECTED', decided_by = :a, decided_at = now(), "
@@ -187,8 +187,8 @@ public class StaffService {
         if (st != null && !Set.of("PENDING", "APPROVED", "REJECTED").contains(st)) throw bad("حالة غير معروفة");
         return jdbc.query(LEAVE_SELECT + """
             WHERE u.deleted_at IS NULL
-              AND (CAST(:status AS TEXT) IS NULL OR l.status = CAST(:status AS TEXT))
-              AND (CAST(:emp AS BIGINT) IS NULL OR l.employee_id = CAST(:emp AS BIGINT))
+              AND (:status IS NULL OR l.status = :status)
+              AND (:emp IS NULL OR l.employee_id = :emp)
             ORDER BY (l.status = 'PENDING') DESC, l.from_date DESC, l.id DESC
             LIMIT 200
             """, new MapSqlParameterSource().addValue("status", st, java.sql.Types.VARCHAR)
@@ -199,12 +199,11 @@ public class StaffService {
     public LeaveDto addLeave(Long employeeId, LeaveCreate r, AuthUser admin) {
         get(employeeId);
         checkLeave(employeeId, r.fromDate(), r.toDate(), null);
-        Long id = jdbc.queryForObject("""
+        Long id = Sql.insert(jdbc, """
             INSERT INTO leave_requests (employee_id, from_date, to_date, reason, status, decided_by, decided_at, decision_note)
             VALUES (:e, :f, :t, :r, 'APPROVED', :a, now(), 'سجّلها المدير')
-            RETURNING id
             """, new MapSqlParameterSource().addValue("e", employeeId).addValue("f", r.fromDate())
-            .addValue("t", r.toDate()).addValue("r", blankToNull(r.reason())).addValue("a", admin.id()), Long.class);
+            .addValue("t", r.toDate()).addValue("r", blankToNull(r.reason())).addValue("a", admin.id()));
         audit.record(admin.id(), "LEAVE_ADDED", "leave_request", id,
             Map.of("employeeId", employeeId, "from", r.fromDate().toString(), "to", r.toDate().toString()));
         return leaveById(id);
@@ -242,11 +241,11 @@ public class StaffService {
             """, new MapSqlParameterSource(), (rs, i) -> new StaffNote(rs.getLong("id"), rs.getString("body"),
                 rs.getString("full_name"), rs.getTimestamp("created_at").toInstant()));
         Workload work = jdbc.queryForObject("""
-            SELECT COUNT(*) FILTER (WHERE status = 'PENDING_PAYMENT') AS pending_payment,
-                   COUNT(*) FILTER (WHERE status = 'PREPARING') AS preparing,
-                   COUNT(*) FILTER (WHERE status = 'SHIPPED') AS shipped,
-                   COUNT(*) FILTER (WHERE created_by = :e
-                       AND created_at >= (CAST(:today AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')) AS mine_today
+            SELECT COUNT(CASE WHEN status = 'PENDING_PAYMENT' THEN 1 END) AS pending_payment,
+                   COUNT(CASE WHEN status = 'PREPARING' THEN 1 END) AS preparing,
+                   COUNT(CASE WHEN status = 'SHIPPED' THEN 1 END) AS shipped,
+                   COUNT(CASE WHEN created_by = :e
+                       AND created_at >= CONVERT_TZ(CAST(:today AS DATETIME), '+03:00', '+00:00') THEN 1 END) AS mine_today
             FROM orders WHERE deleted_at IS NULL
             """, new MapSqlParameterSource().addValue("e", employeeId).addValue("today", today),
             (rs, i) -> new Workload(rs.getLong("pending_payment"), rs.getLong("preparing"), rs.getLong("shipped"),
@@ -259,10 +258,10 @@ public class StaffService {
     public LeaveDto requestLeave(Long employeeId, LeaveCreate r) {
         checkLeave(employeeId, r.fromDate(), r.toDate(), null);
         if (r.fromDate().isBefore(LocalDate.now(STORE_ZONE))) throw bad("لا يمكن طلب إجازة بتاريخ مضى");
-        Long id = jdbc.queryForObject("""
-            INSERT INTO leave_requests (employee_id, from_date, to_date, reason) VALUES (:e, :f, :t, :r) RETURNING id
+        Long id = Sql.insert(jdbc, """
+            INSERT INTO leave_requests (employee_id, from_date, to_date, reason) VALUES (:e, :f, :t, :r)
             """, new MapSqlParameterSource().addValue("e", employeeId).addValue("f", r.fromDate())
-            .addValue("t", r.toDate()).addValue("r", blankToNull(r.reason())), Long.class);
+            .addValue("t", r.toDate()).addValue("r", blankToNull(r.reason())));
         return leaveById(id);
     }
 
@@ -297,7 +296,7 @@ public class StaffService {
         Integer overlap = jdbc.queryForObject("""
             SELECT COUNT(*) FROM leave_requests
             WHERE employee_id = :e AND status IN ('PENDING', 'APPROVED') AND from_date <= :t AND to_date >= :f
-              AND (CAST(:ignore AS BIGINT) IS NULL OR id <> CAST(:ignore AS BIGINT))
+              AND (:ignore IS NULL OR id <> :ignore)
             """, new MapSqlParameterSource().addValue("e", employeeId).addValue("f", from).addValue("t", to)
             .addValue("ignore", ignoreId, java.sql.Types.BIGINT), Integer.class);
         if (overlap != null && overlap > 0) throw conflict("توجد إجازة أخرى في نفس الأيام");
@@ -332,7 +331,7 @@ public class StaffService {
         String p = Phones.normalize(raw);
         if (!p.matches("07\\d{8}")) throw bad("رقم الهاتف يجب أن يكون بصيغة 07XXXXXXXX");
         Integer taken = jdbc.queryForObject("""
-            SELECT COUNT(*) FROM users WHERE phone = :p AND (CAST(:self AS BIGINT) IS NULL OR id <> CAST(:self AS BIGINT))
+            SELECT COUNT(*) FROM users WHERE phone = :p AND (:self IS NULL OR id <> :self)
             """, new MapSqlParameterSource().addValue("p", p).addValue("self", selfId, java.sql.Types.BIGINT), Integer.class);
         if (taken != null && taken > 0) throw conflict("رقم الهاتف مستخدم لحساب آخر");
         return p;

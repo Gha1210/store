@@ -1,5 +1,6 @@
 package com.store.staff;
 
+import com.store.common.Sql;
 import com.store.auth.LoginThrottle;
 import com.store.common.AuditLog;
 import com.store.security.AuthUser;
@@ -52,11 +53,11 @@ public class AdminAccountService {
     public List<AdminAccount> create(String fullName, String phone, String password, String myPassword, AuthUser me) {
         confirm(me, myPassword);
         String p = staff.checkPhone(phone, null);
-        Long id = jdbc.queryForObject("""
+        Long id = Sql.insert(jdbc, """
             INSERT INTO users (role, full_name, phone, password_hash, phone_verified)
-            VALUES ('ADMIN', :name, :phone, :hash, TRUE) RETURNING id
+            VALUES ('ADMIN', :name, :phone, :hash, TRUE)
             """, new MapSqlParameterSource().addValue("name", fullName.trim()).addValue("phone", p)
-            .addValue("hash", encoder.encode(password)), Long.class);
+            .addValue("hash", encoder.encode(password)));
         audit.record(me.id(), "ADMIN_CREATED", "user", id, Map.of("name", fullName.trim(), "phone", p));
         return list(me);
     }
@@ -77,7 +78,7 @@ public class AdminAccountService {
         confirm(me, myPassword);
         AdminAccount a = other(id, me, "لا يمكنك حذف حسابك أنت.");
         jdbc.update("""
-            UPDATE users SET deleted_at = now(), status = 'DISABLED', phone = LEFT(phone, 10) || '~' || id
+            UPDATE users SET deleted_at = now(), status = 'DISABLED', phone = CONCAT(LEFT(phone, 10), '~', id)
             WHERE id = :id
             """, new MapSqlParameterSource("id", id));
         audit.record(me.id(), "ADMIN_DELETED", "user", id, Map.of("name", a.fullName(), "phone", a.phone()));

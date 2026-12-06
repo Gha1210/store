@@ -174,9 +174,9 @@ class StaffAreaIT extends IntegrationTest {
     @Test
     void decidedLeaveAndOtherPeoplesLeaveCannotBeWithdrawn() throws Exception {
         long other = createUser("EMPLOYEE", "Other", "0790000003");
-        long theirs = db.queryForObject("""
-            INSERT INTO leave_requests (employee_id, from_date, to_date) VALUES (?, ?, ?) RETURNING id
-            """, Long.class, other, TODAY.plusDays(10), TODAY.plusDays(10));
+        long theirs = insertId("""
+            INSERT INTO leave_requests (employee_id, from_date, to_date) VALUES (?, ?, ?)
+            """, other, TODAY.plusDays(10), TODAY.plusDays(10));
         assertThat(staffPost("/api/staff/leave/" + theirs + "/cancel", null).status()).isEqualTo(404);
         assertThat(staffGet("/api/staff/leave").body().size()).isZero();
 
@@ -197,7 +197,7 @@ class StaffAreaIT extends IntegrationTest {
         adminPost("/api/admin/notes", Map.of("body", "للجميع", "audience", "ALL"));
         adminPost("/api/admin/notes", Map.of("body", "للزبائن فقط", "audience", "CUSTOMERS"));
         long expired = adminPost("/api/admin/notes", Map.of("body", "قديمة", "audience", "STAFF")).body().get("id").asLong();
-        db.update("UPDATE announcements SET expires_at = now() - interval '1 hour' WHERE id = ?", expired);
+        db.update("UPDATE announcements SET expires_at = NOW(6) - INTERVAL 1 HOUR WHERE id = ?", expired);
 
         long v = product("فستان", "9", "22", "أحمر", "M", 5);
         staffOrder(v, 1);

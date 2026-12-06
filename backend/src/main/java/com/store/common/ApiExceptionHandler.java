@@ -112,9 +112,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<Map<String, String>> integrity(DataIntegrityViolationException e) {
         String state = null;
+        int code = 0;
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof SQLException sql && sql.getSQLState() != null) { state = sql.getSQLState(); break; }
+            if (t instanceof SQLException sql && sql.getSQLState() != null) {
+                state = sql.getSQLState();
+                code = sql.getErrorCode();
+                break;
+            }
         }
+        // MySQL / MariaDB: 1062 duplicate key, 1264 number out of range, 1406 text too long
+        if (code == 1062) state = "23505";
+        else if (code == 1264) state = "22003";
+        else if (code == 1406) state = "22001";
         if ("23505".equals(state)) {
             return body(HttpStatus.CONFLICT, "هذه القيمة موجودة مسبقاً (نفس اللون والمقاس لنفس الموديل، أو نفس الـ SKU)");
         }

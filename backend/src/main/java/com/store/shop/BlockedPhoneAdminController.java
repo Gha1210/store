@@ -69,7 +69,7 @@ public class BlockedPhoneAdminController {
         String reason = r.reason() == null || r.reason().isBlank() ? null : r.reason().trim();
         jdbc.update("""
             INSERT INTO blocked_phones (phone, reason, blocked_by) VALUES (:p, :r, :u)
-            ON CONFLICT (phone) DO UPDATE SET reason = EXCLUDED.reason
+            ON DUPLICATE KEY UPDATE reason = VALUES(reason)
             """, new MapSqlParameterSource().addValue("p", phone).addValue("r", reason).addValue("u", admin.id()));
         jdbc.update("""
             UPDATE users SET status = 'BLOCKED' WHERE phone = :p AND role = 'CUSTOMER' AND status = 'ACTIVE'

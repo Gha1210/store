@@ -115,9 +115,9 @@ public class ExportAdminController {
 
     private static final String WHERE = """
         WHERE o.deleted_at IS NULL
-          AND o.created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
-          AND o.created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
-          AND (CAST(:status AS TEXT) IS NULL OR o.status = CAST(:status AS TEXT))
+          AND o.created_at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00')
+          AND o.created_at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
+          AND (:status IS NULL OR o.status = :status)
         """;
 
     private static MapSqlParameterSource params(LocalDate[] r, String status) {

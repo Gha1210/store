@@ -1,5 +1,6 @@
 package com.store.notes;
 
+import com.store.common.Sql;
 import com.store.common.AuditLog;
 import com.store.security.AuthUser;
 import jakarta.validation.Valid;
@@ -39,7 +40,7 @@ public class NoteAdminController {
     private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Amman");
     private static final String SELECT = """
         SELECT a.id, a.body, a.audience, a.created_at, u.full_name AS author,
-               ((a.expires_at AT TIME ZONE 'Asia/Amman')::date - 1) AS show_until,
+               DATE(CONVERT_TZ(a.expires_at, '+00:00', '+03:00')) - INTERVAL 1 DAY AS show_until,
                (a.expires_at IS NULL OR a.expires_at > now()) AS active
         FROM announcements a JOIN users u ON u.id = a.author_id
         """;
@@ -61,10 +62,10 @@ public class NoteAdminController {
     @Transactional
     public Note create(@Valid @RequestBody NoteRequest r, @AuthenticationPrincipal AuthUser admin) {
         check(r);
-        Long id = jdbc.queryForObject("""
+        Long id = Sql.insert(jdbc, """
             INSERT INTO announcements (author_id, body, audience, expires_at)
-            VALUES (:u, :b, :a, (CAST(:until AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman') RETURNING id
-            """, params(r).addValue("u", admin.id()), Long.class);
+            VALUES (:u, :b, :a, CONVERT_TZ(CAST(:until AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00'))
+            """, params(r).addValue("u", admin.id()));
         audit.record(admin.id(), "NOTE_CREATED", "announcement", id, null);
         return get(id);
     }
@@ -76,7 +77,7 @@ public class NoteAdminController {
         check(r);
         jdbc.update("""
             UPDATE announcements SET body = :b, audience = :a,
-                   expires_at = (CAST(:until AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman'
+                   expires_at = CONVERT_TZ(CAST(:until AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
             WHERE id = :id
             """, params(r).addValue("id", id));
         audit.record(admin.id(), "NOTE_UPDATED", "announcement", id, null);

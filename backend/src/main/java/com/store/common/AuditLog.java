@@ -28,7 +28,7 @@ public class AuditLog {
         }
         jdbc.update("""
             INSERT INTO audit_logs (actor_id, action, entity, entity_id, details)
-            VALUES (:actor, :action, :entity, :entityId, CAST(:details AS JSONB))
+            VALUES (:actor, :action, :entity, :entityId, :details)
             """, new MapSqlParameterSource()
             .addValue("actor", actorId).addValue("action", action).addValue("entity", entity)
             .addValue("entityId", entityId).addValue("details", body));

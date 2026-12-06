@@ -1,6 +1,6 @@
 # Store – backend skeleton (step 1)
 
-Spring Boot 3.5 + Java 21 + PostgreSQL 16 + Flyway.
+Spring Boot 3.5 + Java 21 + MariaDB 11 (MySQL-compatible, same as Hostinger) + Flyway.
 Schema = `backend/src/main/resources/db/migration/V1__init.sql`. Never edit an applied migration; add `V3__...sql` instead.
 
 ## One-time setup (Mac, Intel)
@@ -18,13 +18,13 @@ Also install **Docker Desktop for Mac (Intel chip)**, then open it once.
 ## Run
 
 ```bash
-docker compose up -d                 # starts PostgreSQL on :5432
+docker compose up -d                 # starts MariaDB on :3307
 cd backend && mvn spring-boot:run    # Flyway creates the tables on first start
 curl http://localhost:8080/api/health
 ```
 Expected: `{"status":"UP","db":"UP","tables":...}` (tables includes Flyway's own history table).
 
-Inspect the DB with DBeaver: host `localhost`, port `5432`, db/user/password `store`.
+Inspect the DB with DBeaver: host `localhost`, port `3307`, db/user/password `store` (MariaDB).
 
 ## Tests
 See [TESTING.md](TESTING.md): `mvn test` in `backend/` (needs Docker running) and `npm test` in `frontend/`.

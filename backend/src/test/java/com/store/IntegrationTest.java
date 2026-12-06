@@ -17,12 +17,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.MariaDBContainer;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 /**
- * Base for API tests. The whole Spring app runs (security, validation, Flyway) against a real PostgreSQL
+ * Base for API tests. The whole Spring app runs (security, validation, Flyway) against a real MariaDB
  * started once in Docker for the whole test run. Every test starts from an empty store: only the seeded
  * categories and settings, plus one admin and one employee.
  */
@@ -31,8 +31,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 public abstract class IntegrationTest {
 
     // One container for every test class; Testcontainers' Ryuk removes it when the JVM exits.
-    static final PostgreSQLContainer<?> DB = new PostgreSQLContainer<>("postgres:16");
+    // MariaDB like Hostinger's databases; the SQL also runs on MySQL 8.
+    static final MariaDBContainer<?> DB = new MariaDBContainer<>("mariadb:11.4");
     static { DB.start(); }
+
+    static final java.util.List<String> TABLES = java.util.List.of(
+        "users", "employee_profiles", "work_schedules", "leave_requests", "products", "product_images",
+        "product_variants", "stock_movements", "orders", "order_items", "order_status_history",
+        "approval_requests", "ad_campaigns", "announcements", "audit_logs", "reviews", "complaints",
+        "order_day_counters", "cash_entries", "blocked_phones");
 
     public static final String ADMIN_PHONE = "0790000001";
     public static final String STAFF_PHONE = "0790000002";
@@ -62,17 +69,19 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void resetDatabase() throws Exception {
-        db.execute("""
-            TRUNCATE users, employee_profiles, work_schedules, leave_requests, products, product_images,
-                     product_variants, stock_movements, orders, order_items, order_status_history,
-                     approval_requests, ad_campaigns, announcements, audit_logs, reviews, complaints,
-                     order_day_counters, cash_entries, blocked_phones
-            RESTART IDENTITY CASCADE
-            """);
-        db.update("UPDATE app_settings SET value = '0.00' WHERE key = 'delivery_fee'");
-        db.update("UPDATE app_settings SET value = '' WHERE key = 'cliq_alias'");
-        db.update("UPDATE app_settings SET value = '0777208145' WHERE key = 'store_whatsapp'");
-        db.update("UPDATE app_settings SET value = '2' WHERE key = 'max_open_orders'");
+        // TRUNCATE refuses tables other tables point at, so switch the checks off on one connection
+        db.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("SET FOREIGN_KEY_CHECKS = 0");
+                for (String t : TABLES) st.execute("TRUNCATE TABLE " + t);
+                st.execute("SET FOREIGN_KEY_CHECKS = 1");
+            }
+            return null;
+        });
+        db.update("UPDATE app_settings SET value = '0.00' WHERE `key` = 'delivery_fee'");
+        db.update("UPDATE app_settings SET value = '' WHERE `key` = 'cliq_alias'");
+        db.update("UPDATE app_settings SET value = '0777208145' WHERE `key` = 'store_whatsapp'");
+        db.update("UPDATE app_settings SET value = '2' WHERE `key` = 'max_open_orders'");
         adminId = createUser("ADMIN", "Test Admin", ADMIN_PHONE);
         staffId = createUser("EMPLOYEE", "Test Staff", STAFF_PHONE);
         tokens.clear();
@@ -80,9 +89,20 @@ public abstract class IntegrationTest {
     }
 
     protected long createUser(String role, String name, String phone) {
-        return db.queryForObject("""
-            INSERT INTO users (role, full_name, phone, password_hash) VALUES (?, ?, ?, ?) RETURNING id
-            """, Long.class, role, name, phone, encoder.encode(PASSWORD));
+        return insertId("""
+            INSERT INTO users (role, full_name, phone, password_hash) VALUES (?, ?, ?, ?)
+            """, role, name, phone, encoder.encode(PASSWORD));
+    }
+
+    /** Runs an INSERT and returns the id it created. */
+    protected long insertId(String sql, Object... args) {
+        var keys = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        db.update(c -> {
+            var ps = c.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+            return ps;
+        }, keys);
+        return keys.getKey().longValue();
     }
 
     // ------------------------------------------------------------------ HTTP helpers

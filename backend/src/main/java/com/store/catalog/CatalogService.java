@@ -53,9 +53,9 @@ public class CatalogService {
             JOIN categories c ON c.id = p.category_id
             LEFT JOIN product_variants v ON v.product_id = p.id
             WHERE p.deleted_at IS NULL
-              AND (CAST(:categoryId AS BIGINT) IS NULL OR p.category_id = CAST(:categoryId AS BIGINT))
-              AND (CAST(:status AS TEXT) IS NULL OR p.status = CAST(:status AS TEXT))
-              AND (CAST(:q AS TEXT) IS NULL OR LOWER(p.name) LIKE LOWER(CAST(:q AS TEXT)))
+              AND (:categoryId IS NULL OR p.category_id = :categoryId)
+              AND (:status IS NULL OR p.status = :status)
+              AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(:q))
             GROUP BY p.id, c.id
             ORDER BY p.id DESC
             """;

@@ -2,24 +2,27 @@ spring:
   application:
     name: store-backend
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/store}
+    url: ${DB_URL:jdbc:mariadb://localhost:3307/store}
     username: ${DB_USER:store}
     password: ${DB_PASSWORD:store}
+    hikari:
+      # Every connection works in UTC (DATETIME columns hold UTC) and in strict mode, so a too-long text
+      # or a bad number fails instead of being silently cut, whatever the hosting server's defaults are.
+      connection-init-sql: "SET time_zone = '+00:00', sql_mode = 'STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
   jpa:
     open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
     hibernate:
       ddl-auto: validate   # schema is owned by Flyway, Hibernate only checks it
   flyway:
     enabled: true
-    # Supabase already has V1+V2 applied: treat that state as version 2 and only run newer migrations
-    baseline-on-migrate: true
-    baseline-version: "2"
   servlet:
     multipart:
       max-file-size: 10MB        # the admin page shrinks photos first; this is the hard limit
       max-request-size: 10MB
 server:
-  port: 8080
+  port: ${PORT:8080}               # Render sets PORT
 app:
   jwt:
     secret: ${JWT_SECRET:}              # required, at least 32 characters

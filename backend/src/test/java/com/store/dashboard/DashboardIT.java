@@ -20,14 +20,14 @@ class DashboardIT extends IntegrationTest {
 
     @BeforeEach
     void data() throws Exception {
-        db.update("UPDATE app_settings SET value = '3.00' WHERE key = 'delivery_fee'");
+        db.update("UPDATE app_settings SET value = '3.00' WHERE `key` = 'delivery_fee'");
         jacket = product("جاكيت", "10", "25", "أسود", "M", 50);
     }
 
     /** Moves the moment an order reached `status` to the given Amman local time. */
     private void reachedAt(long orderId, String status, String ammanDateTime) {
         db.update("""
-            UPDATE order_status_history SET changed_at = (CAST(? AS timestamp) AT TIME ZONE 'Asia/Amman')
+            UPDATE order_status_history SET changed_at = CONVERT_TZ(CAST(? AS DATETIME), '+03:00', '+00:00')
             WHERE order_id = ? AND to_status = ?
             """, ammanDateTime, orderId, status);
     }

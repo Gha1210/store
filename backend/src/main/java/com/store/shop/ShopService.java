@@ -42,6 +42,16 @@ public class ShopService {
     private static final String FOLD_FROM = "أإآٱةىـ";
     private static final String FOLD_TO = "ااااهي";
 
+    /** SQL for fold(): MySQL has no translate(), so one REPLACE per letter (a letter with no partner is dropped). */
+    static String foldSql(String expr) {
+        String sql = expr;
+        for (int i = 0; i < FOLD_FROM.length(); i++) {
+            String to = i < FOLD_TO.length() ? String.valueOf(FOLD_TO.charAt(i)) : "";
+            sql = "REPLACE(" + sql + ", '" + FOLD_FROM.charAt(i) + "', '" + to + "')";
+        }
+        return sql;
+    }
+
     /** First image of a product, preferring the front shot. */
     private static final String FIRST_IMAGE = """
         (SELECT im.url FROM product_images im WHERE im.product_id = p.id
@@ -93,18 +103,17 @@ public class ShopService {
         String where = """
             FROM products p JOIN categories c ON c.id = p.category_id AND c.active
             WHERE p.deleted_at IS NULL AND p.status = 'ACTIVE'
-              AND (CAST(:category AS TEXT) IS NULL OR c.slug = CAST(:category AS TEXT))
-              AND (CAST(:q AS TEXT) IS NULL
-                   OR translate(lower(p.name), :foldFrom, :foldTo) LIKE CAST(:q AS TEXT)
-                   OR translate(lower(COALESCE(p.description, '')), :foldFrom, :foldTo) LIKE CAST(:q AS TEXT)
-                   OR translate(lower(c.name), :foldFrom, :foldTo) LIKE CAST(:q AS TEXT)
-                   OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id
-                              AND translate(lower(v.color), :foldFrom, :foldTo) LIKE CAST(:q AS TEXT)))
-            """;
+              AND (:category IS NULL OR c.slug = :category)
+              AND (:q IS NULL
+            """
+            + "       OR " + foldSql("lower(p.name)") + " LIKE :q\n"
+            + "       OR " + foldSql("lower(COALESCE(p.description, ''))") + " LIKE :q\n"
+            + "       OR " + foldSql("lower(c.name)") + " LIKE :q\n"
+            + "       OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id\n"
+            + "                  AND " + foldSql("lower(v.color)") + " LIKE :q))\n";
         var params = new MapSqlParameterSource()
             .addValue("category", blankToNull(category), Types.VARCHAR)
             .addValue("q", Like.contains(fold(q)), Types.VARCHAR)
-            .addValue("foldFrom", FOLD_FROM).addValue("foldTo", FOLD_TO)
             .addValue("limit", safeSize).addValue("offset", safePage * safeSize);
         Long total = jdbc.queryForObject("SELECT COUNT(*) " + where, params, Long.class);
         List<ProductCard> rows = jdbc.query("""
@@ -112,8 +121,8 @@ public class ShopService {
                    """ + FIRST_IMAGE + """
                     AS image_url,
                    (SELECT im.url FROM product_images im WHERE im.product_id = p.id
-                     ORDER BY (im.kind = 'FRONT') DESC, im.sort_order, im.id OFFSET 1 LIMIT 1) AS hover_url,
-                   (SELECT string_agg(DISTINCT v.color, '|') FROM product_variants v WHERE v.product_id = p.id) AS colors,
+                     ORDER BY (im.kind = 'FRONT') DESC, im.sort_order, im.id LIMIT 1 OFFSET 1) AS hover_url,
+                   (SELECT GROUP_CONCAT(DISTINCT v.color ORDER BY v.color SEPARATOR '|') FROM product_variants v WHERE v.product_id = p.id) AS colors,
                    EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.stock_qty > 0) AS in_stock
             """ + where + " ORDER BY in_stock DESC, " + order + " LIMIT :limit OFFSET :offset",
             params, (rs, n) -> new ProductCard(rs.getLong("id"), rs.getString("name"), rs.getBigDecimal("sale_price"),
@@ -171,8 +180,10 @@ public class ShopService {
         String gov = governorate(r.governorate());
         if (gov == null) throw bad("اختاري المحافظة من القائمة");
 
-        jdbc.queryForObject("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(:p))) x",
-            new MapSqlParameterSource("p", "phone:" + phone), Integer.class);
+        // one checkout per phone at a time: the row lock is held until this transaction ends
+        var lock = new MapSqlParameterSource("p", phone);
+        jdbc.update("INSERT IGNORE INTO checkout_locks (phone) VALUES (:p)", lock);
+        jdbc.queryForObject("SELECT 1 FROM checkout_locks WHERE phone = :p FOR UPDATE", lock, Integer.class);
         if (isBlocked(phone)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "لا يمكن استقبال طلبات من هذا الرقم عبر الموقع. تواصلي معنا على واتساب.");
@@ -212,7 +223,7 @@ public class ShopService {
                    (SELECT im.url FROM order_items i JOIN product_variants v ON v.id = i.variant_id
                       JOIN product_images im ON im.product_id = v.product_id
                      WHERE i.order_id = o.id
-                     ORDER BY i.id, (im.color = i.color) DESC NULLS LAST, (im.kind = 'FRONT') DESC, im.sort_order, im.id
+                     ORDER BY i.id, (im.color = i.color) DESC, (im.kind = 'FRONT') DESC, im.sort_order, im.id
                      LIMIT 1) AS image_url
             FROM orders o
             WHERE o.customer_id = :c AND o.source = 'WEBSITE' AND o.deleted_at IS NULL
@@ -238,7 +249,7 @@ public class ShopService {
         List<ShopOrderItem> items = jdbc.query("""
             SELECT i.product_name, i.color, i.size, i.qty, i.unit_sale_price, v.product_id,
                    (SELECT im.url FROM product_images im WHERE im.product_id = v.product_id
-                     ORDER BY (im.color = i.color) DESC NULLS LAST, (im.kind = 'FRONT') DESC, im.sort_order, im.id
+                     ORDER BY (im.color = i.color) DESC, (im.kind = 'FRONT') DESC, im.sort_order, im.id
                      LIMIT 1) AS image_url
             FROM order_items i JOIN product_variants v ON v.id = i.variant_id
             WHERE i.order_id = :id ORDER BY i.id
@@ -321,7 +332,7 @@ public class ShopService {
 
     private Map<String, String> settings() {
         Map<String, String> s = new HashMap<>();
-        jdbc.query("SELECT key, value FROM app_settings", rs -> { s.put(rs.getString(1), rs.getString(2)); });
+        jdbc.query("SELECT `key`, value FROM app_settings", rs -> { s.put(rs.getString(1), rs.getString(2)); });
         return s;
     }
 

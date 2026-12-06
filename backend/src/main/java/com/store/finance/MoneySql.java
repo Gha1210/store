@@ -1,5 +1,7 @@
 package com.store.finance;
 
+import com.store.common.Sql;
+
 /**
  * SQL pieces shared by the dashboard, the cash box and the campaigns list, so profit and cash always agree.
  * They expect the named parameter :today (an Amman calendar day).
@@ -18,12 +20,12 @@ public final class MoneySql {
 
     /** Midnight in Amman at the start of an Amman day given as a named DATE parameter. */
     public static String dayStart(String param) {
-        return "(CAST(:" + param + " AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')";
+        return "CONVERT_TZ(CAST(:" + param + " AS DATETIME), " + Sql.AMMAN_OFFSET + ", '+00:00')";
     }
 
     /** Midnight in Amman at the end of an Amman day given as a named DATE parameter. */
     public static String dayEnd(String param) {
-        return "((CAST(:" + param + " AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')";
+        return "CONVERT_TZ(CAST(:" + param + " AS DATETIME) + INTERVAL 1 DAY, " + Sql.AMMAN_OFFSET + ", '+00:00')";
     }
 
     /**
@@ -36,14 +38,14 @@ public final class MoneySql {
             SELECT c.id, c.name, c.platform, c.start_date,
                    GREATEST(COALESCE(c.end_date, CAST(:today AS DATE)), c.start_date) AS last_day,
                    CASE WHEN c.budget_type = 'DAILY' THEN COALESCE(c.daily_budget, 0)
-                        ELSE c.cost / (GREATEST(COALESCE(c.end_date, CAST(:today AS DATE)), c.start_date)
-                                       - c.start_date + 1)::numeric
+                        ELSE c.cost / (DATEDIFF(GREATEST(COALESCE(c.end_date, CAST(:today AS DATE)), c.start_date),
+                                                c.start_date) + 1)
                    END AS rate
             FROM ad_campaigns c
         )""";
 
     /** Days of campaign_days row `d` inside [a, b] (SQL date expressions), never negative. */
     public static String overlapDays(String a, String b) {
-        return "GREATEST(0, LEAST(d.last_day, " + b + ") - GREATEST(d.start_date, " + a + ") + 1)";
+        return "GREATEST(0, DATEDIFF(LEAST(d.last_day, " + b + "), GREATEST(d.start_date, " + a + ")) + 1)";
     }
 }

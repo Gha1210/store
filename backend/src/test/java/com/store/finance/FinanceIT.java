@@ -87,7 +87,7 @@ class FinanceIT extends IntegrationTest {
 
     @Test
     void settledOrdersBringCashIn() throws Exception {
-        db.update("UPDATE app_settings SET value = '3.00' WHERE key = 'delivery_fee'");
+        db.update("UPDATE app_settings SET value = '3.00' WHERE `key` = 'delivery_fee'");
         long v = product("فستان", "0", "25", "أحمر", "S", 10);                       // zero wholesale: no purchase
         long delivered = createOrder("COD", v, 2);                                    // 50 + 3
         long returned = createOrder("COD", v, 1);                                     // fee only

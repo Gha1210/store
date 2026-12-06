@@ -58,16 +58,15 @@ public class ProductReportController {
                 SELECT i.variant_id, i.qty, i.unit_sale_price, i.unit_wholesale_price, o.status
                 FROM order_items i JOIN orders o ON o.id = i.order_id
                 WHERE o.deleted_at IS NULL
-                  AND o.created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman')
-                  AND o.created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman')
+                  AND o.created_at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00')
+                  AND o.created_at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00')
             ), v AS (
                 SELECT v.id, v.product_id, v.color, v.size, v.stock_qty,
-                       COALESCE(SUM(it.qty) FILTER (WHERE it.status <> 'CANCELLED'), 0) AS ordered,
-                       COALESCE(SUM(it.qty) FILTER (WHERE it.status = 'DELIVERED'), 0) AS delivered,
-                       COALESCE(SUM(it.qty) FILTER (WHERE it.status IN ('RETURNED', 'REFUSED')), 0) AS returned,
-                       COALESCE(SUM(it.qty * it.unit_sale_price) FILTER (WHERE it.status = 'DELIVERED'), 0) AS revenue,
-                       COALESCE(SUM(it.qty * (it.unit_sale_price - it.unit_wholesale_price))
-                                FILTER (WHERE it.status = 'DELIVERED'), 0) AS profit
+                       COALESCE(SUM(CASE WHEN it.status <> 'CANCELLED' THEN it.qty END), 0) AS ordered,
+                       COALESCE(SUM(CASE WHEN it.status = 'DELIVERED' THEN it.qty END), 0) AS delivered,
+                       COALESCE(SUM(CASE WHEN it.status IN ('RETURNED', 'REFUSED') THEN it.qty END), 0) AS returned,
+                       COALESCE(SUM(CASE WHEN it.status = 'DELIVERED' THEN it.qty * it.unit_sale_price END), 0) AS revenue,
+                       COALESCE(SUM(CASE WHEN it.status = 'DELIVERED' THEN it.qty * (it.unit_sale_price - it.unit_wholesale_price) END), 0) AS profit
                 FROM product_variants v LEFT JOIN it ON it.variant_id = v.id
                 GROUP BY v.id
             ), last AS (

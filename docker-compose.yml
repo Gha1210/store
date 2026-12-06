@@ -1,14 +1,17 @@
+# Local database, same engine as Hostinger's hosting databases (MariaDB, MySQL-compatible).
 services:
   db:
-    image: postgres:16
-    container_name: store-db
+    image: mariadb:11.4
+    container_name: store-db-mariadb
     environment:
-      POSTGRES_DB: store
-      POSTGRES_USER: store
-      POSTGRES_PASSWORD: store
+      MARIADB_DATABASE: store
+      MARIADB_USER: store
+      MARIADB_PASSWORD: store
+      MARIADB_ROOT_PASSWORD: store-root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     ports:
-      - "5432:5432"
+      - "3307:3306"
     volumes:
-      - store-db-data:/var/lib/postgresql/data
+      - store-mariadb-data:/var/lib/mysql
 volumes:
-  store-db-data:
+  store-mariadb-data:

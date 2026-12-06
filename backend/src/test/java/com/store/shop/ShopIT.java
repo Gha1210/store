@@ -83,9 +83,9 @@ class ShopIT extends IntegrationTest {
     void productPageCapsTheStockItShowsAndFlagsTheLastFew() throws Exception {
         long v = product("عباية", "10", "35", "كحلي", "L", 40);
         long pid = productId(v);
-        long low = db.queryForObject("""
-            INSERT INTO product_variants (product_id, color, size, stock_qty) VALUES (?, 'كحلي', 'S', 1) RETURNING id
-            """, Long.class, pid);
+        long low = insertId("""
+            INSERT INTO product_variants (product_id, color, size, stock_qty) VALUES (?, 'كحلي', 'S', 1)
+            """, pid);
         db.update("INSERT INTO product_variants (product_id, color, size, stock_qty) VALUES (?, 'كحلي', 'M', 0)", pid);
 
         JsonNode p = guestGet("/api/public/products/" + pid).body();
@@ -129,7 +129,7 @@ class ShopIT extends IntegrationTest {
 
     @Test
     void guestCheckoutTakesStockAndUsesTheStoreDeliveryFee() throws Exception {
-        db.update("UPDATE app_settings SET value = '3.00' WHERE key = 'delivery_fee'");
+        db.update("UPDATE app_settings SET value = '3.00' WHERE `key` = 'delivery_fee'");
         long v = product("بلوزة", "6", "15.50", "أبيض", "M", 5);
 
         Res r = guestPost("/api/public/orders", Map.of(
@@ -160,7 +160,7 @@ class ShopIT extends IntegrationTest {
 
     @Test
     void cliqCheckoutWaitsForTheTransferAndShowsTheAlias() throws Exception {
-        db.update("UPDATE app_settings SET value = 'AYLASTORE' WHERE key = 'cliq_alias'");
+        db.update("UPDATE app_settings SET value = 'AYLASTORE' WHERE `key` = 'cliq_alias'");
         long v = product("فستان", "6", "20", "أخضر", "S", 2);
         Res r = guestPost("/api/public/orders", checkout(GUEST_PHONE, "CLIQ", v, 1));
         assertThat(r.body().get("status").asText()).isEqualTo("PENDING_PAYMENT");

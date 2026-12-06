@@ -1,5 +1,6 @@
 package com.store.ads;
 
+import com.store.common.Sql;
 import com.store.common.AuditLog;
 import com.store.finance.FinanceService;
 import com.store.finance.MoneySql;
@@ -53,10 +54,10 @@ public class CampaignAdminController {
 
     private static final String SELECT = "WITH " + MoneySql.CAMPAIGN_DAYS + "\n" + """
         SELECT c.*,
-               (SELECT d.rate * GREATEST(0, LEAST(d.last_day, CAST(:today AS DATE)) - d.start_date + 1)
+               (SELECT d.rate * GREATEST(0, DATEDIFF(LEAST(d.last_day, CAST(:today AS DATE)), d.start_date) + 1)
                 FROM campaign_days d WHERE d.id = c.id) AS spent,
                COUNT(o.id) AS orders,
-               COUNT(o.id) FILTER (WHERE o.status = 'DELIVERED') AS delivered,
+               COUNT(CASE WHEN o.status = 'DELIVERED' THEN o.id END) AS delivered,
                COALESCE((SELECT SUM((i.unit_sale_price - i.unit_wholesale_price) * i.qty)
                          FROM order_items i JOIN orders d ON d.id = i.order_id
                          WHERE d.ad_campaign_id = c.id AND d.status = 'DELIVERED' AND d.deleted_at IS NULL), 0) AS margin
@@ -87,11 +88,11 @@ public class CampaignAdminController {
     @Transactional
     public Campaign create(@Valid @RequestBody CampaignRequest r, @AuthenticationPrincipal AuthUser admin) {
         check(r);
-        Long id = jdbc.queryForObject("""
+        Long id = Sql.insert(jdbc, """
             INSERT INTO ad_campaigns (platform, name, budget_type, daily_budget, start_date, end_date, cost,
                                       messages_count, comments_count, created_by)
-            VALUES (:p, :n, :bt, :db, :s, :e, :c, :m, :k, :u) RETURNING id
-            """, params(r).addValue("u", admin.id()), Long.class);
+            VALUES (:p, :n, :bt, :db, :s, :e, :c, :m, :k, :u)
+            """, params(r).addValue("u", admin.id()));
         audit.record(admin.id(), "CAMPAIGN_CREATED", "ad_campaign", id, Map.of("name", r.name().trim()));
         return get(id);
     }

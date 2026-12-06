@@ -4,13 +4,13 @@ Two suites, run by hand for now. A GitHub Actions workflow that runs them on eve
 `.github/workflows/tests.yml` but not pushed yet: the GitHub token in use needs the `workflow` permission first.
 
 ## Backend (Java)
-Needs Docker running (Docker Desktop). The tests start their own empty PostgreSQL 16 in Docker, apply the
+Needs Docker running (Docker Desktop). The tests start their own empty MariaDB 11.4 in Docker, apply the
 real Flyway migrations, and remove it at the end. Your local `store` database is never touched.
 
     cd backend
     mvn test
 
-Same Java/Maven setup as running the backend (see AUTH.md). The first run downloads the PostgreSQL image.
+Same Java/Maven setup as running the backend (see AUTH.md). The first run downloads the MariaDB image.
 
 What is covered (`backend/src/test/java/com/store/`):
 - `user/PhonesTest`: every phone format we accept, including Arabic digits.

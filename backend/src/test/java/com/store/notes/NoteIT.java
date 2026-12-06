@@ -34,7 +34,7 @@ class NoteIT extends IntegrationTest {
     @Test
     void expiredNotesAreListedAsInactive() throws Exception {
         long id = adminPost("/api/admin/notes", Map.of("body", "قديم")).body().get("id").asLong();
-        db.update("UPDATE announcements SET expires_at = now() - interval '1 hour' WHERE id = ?", id);
+        db.update("UPDATE announcements SET expires_at = NOW(6) - INTERVAL 1 HOUR WHERE id = ?", id);
         adminPost("/api/admin/notes", Map.of("body", "جديد"));
         var list = adminGet("/api/admin/notes").body();
         assertThat(list.get(0).get("body").asText()).isEqualTo("جديد");

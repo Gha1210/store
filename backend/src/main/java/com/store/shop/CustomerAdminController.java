@@ -47,13 +47,14 @@ public class CustomerAdminController {
     private static final String CUSTOMERS = """
         WITH o AS (
             SELECT phone,
-                   (ARRAY_AGG(customer_name ORDER BY created_at DESC))[1] AS last_name,
+                   SUBSTRING_INDEX(GROUP_CONCAT(customer_name ORDER BY created_at DESC SEPARATOR '\u001f'), '\u001f', 1)
+                       AS last_name,
                    COUNT(*) AS orders,
-                   COUNT(*) FILTER (WHERE status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED')) AS open,
-                   COUNT(*) FILTER (WHERE status = 'DELIVERED') AS delivered,
-                   COUNT(*) FILTER (WHERE status IN ('RETURNED', 'REFUSED')) AS returned,
-                   COUNT(*) FILTER (WHERE status = 'CANCELLED') AS cancelled,
-                   COALESCE(SUM(grand_total) FILTER (WHERE status = 'DELIVERED'), 0) AS spent,
+                   COUNT(CASE WHEN status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED') THEN 1 END) AS open,
+                   COUNT(CASE WHEN status = 'DELIVERED' THEN 1 END) AS delivered,
+                   COUNT(CASE WHEN status IN ('RETURNED', 'REFUSED') THEN 1 END) AS returned,
+                   COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) AS cancelled,
+                   COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN grand_total END), 0) AS spent,
                    MAX(created_at) AS last_order_at
             FROM orders WHERE deleted_at IS NULL GROUP BY phone
         ), a AS (
@@ -66,14 +67,18 @@ public class CustomerAdminController {
                    COALESCE(o.delivered, 0) AS delivered, COALESCE(o.returned, 0) AS returned,
                    COALESCE(o.cancelled, 0) AS cancelled, COALESCE(o.spent, 0) AS spent, o.last_order_at,
                    EXISTS (SELECT 1 FROM blocked_phones b WHERE b.phone = COALESCE(a.phone, o.phone)) AS blocked
-            FROM o FULL JOIN a ON a.phone = o.phone
+            FROM o LEFT JOIN a ON a.phone = o.phone
+            UNION ALL                       -- MySQL has no FULL JOIN: add the accounts that have no orders
+            SELECT a.phone, a.full_name, NULL, a.id, a.status, a.created_at, 0, 0, 0, 0, 0, 0, NULL,
+                   EXISTS (SELECT 1 FROM blocked_phones b WHERE b.phone = a.phone)
+            FROM a WHERE NOT EXISTS (SELECT 1 FROM o WHERE o.phone = a.phone)
         )
         """;
 
     private static final String WHERE = """
-        WHERE (CAST(:q AS TEXT) IS NULL OR c.name ILIKE CAST(:q AS TEXT) OR c.last_name ILIKE CAST(:q AS TEXT)
-               OR c.phone LIKE CAST(:qPhone AS TEXT))
-          AND (CAST(:filter AS TEXT) IS NULL
+        WHERE (:q IS NULL OR c.name LIKE :q OR c.last_name LIKE :q
+               OR c.phone LIKE :qPhone)
+          AND (:filter IS NULL
                OR (:filter = 'account' AND c.account_id IS NOT NULL)
                OR (:filter = 'open' AND c.open > 0)
                OR (:filter = 'returns' AND c.returned > 0)
@@ -110,7 +115,7 @@ public class CustomerAdminController {
             .addValue("limit", s).addValue("offset", (long) p * s);
         Long total = jdbc.queryForObject(CUSTOMERS + "SELECT COUNT(*) FROM c " + WHERE, params, Long.class);
         List<Customer> items = jdbc.query(CUSTOMERS + "SELECT * FROM c " + WHERE + """
-            ORDER BY GREATEST(c.last_order_at, c.joined_at) DESC NULLS LAST, c.phone
+            ORDER BY GREATEST(COALESCE(c.last_order_at, c.joined_at), COALESCE(c.joined_at, c.last_order_at)) DESC, c.phone
             LIMIT :limit OFFSET :offset
             """, params, CustomerAdminController::row);
         return new CustomerPage(items, total == null ? 0 : total, p, s);

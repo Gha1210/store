@@ -1,5 +1,6 @@
 package com.store.finance;
 
+import com.store.common.Sql;
 import static com.store.finance.MoneySql.*;
 
 import com.store.common.AuditLog;
@@ -104,7 +105,7 @@ public class FinanceService {
 
         record Orders(BigDecimal cash, long n, long missing) {}
         Orders o = jdbc.queryForObject("SELECT COALESCE(SUM(" + ORDER_CASH + "), 0) AS cash, COUNT(*) AS n, "
-            + "COUNT(*) FILTER (WHERE o.delivery_cost IS NULL) AS missing "
+            + "COUNT(CASE WHEN o.delivery_cost IS NULL THEN 1 END) AS missing "
             + "FROM orders o WHERE o.deleted_at IS NULL AND o.status IN ('DELIVERED', 'RETURNED', 'REFUSED') "
             + "AND " + SETTLED_AT + " >= " + dayStart("from") + " AND " + SETTLED_AT + " < " + dayEnd("to"),
             p, (rs, i) -> new Orders(rs.getBigDecimal("cash"), rs.getLong("n"), rs.getLong("missing")));
@@ -133,8 +134,8 @@ public class FinanceService {
     public BigDecimal[] salariesAndExpenses(LocalDate from, LocalDate to) {
         var p = new MapSqlParameterSource().addValue("from", from).addValue("to", to);
         return jdbc.queryForObject("""
-            SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'SALARY'), 0)  AS salaries,
-                   COALESCE(SUM(amount) FILTER (WHERE kind = 'EXPENSE'), 0) AS expenses
+            SELECT COALESCE(SUM(CASE WHEN kind = 'SALARY' THEN amount END), 0)  AS salaries,
+                   COALESCE(SUM(CASE WHEN kind = 'EXPENSE' THEN amount END), 0) AS expenses
             FROM cash_entries WHERE deleted_at IS NULL AND entry_date BETWEEN :from AND :to
             """, p, (rs, i) -> new BigDecimal[] { money(rs.getBigDecimal("salaries")), money(rs.getBigDecimal("expenses")) });
     }
@@ -156,7 +157,7 @@ public class FinanceService {
         }
 
         out.addAll(jdbc.query("SELECT o.id, o.order_no, o.status, o.customer_name, o.delivery_cost, "
-            + ORDER_CASH + " AS cash, CAST((" + SETTLED_AT + ") AT TIME ZONE 'Asia/Amman' AS DATE) AS day "
+            + ORDER_CASH + " AS cash, DATE(CONVERT_TZ(" + SETTLED_AT + ", '+00:00', '+03:00')) AS day "
             + "FROM orders o WHERE o.deleted_at IS NULL AND o.status IN ('DELIVERED', 'RETURNED', 'REFUSED') "
             + "AND " + SETTLED_AT + " >= " + dayStart("from") + " AND " + SETTLED_AT + " < " + dayEnd("to"),
             p, (rs, i) -> new Movement("ORDER", rs.getObject("day", LocalDate.class), money(rs.getBigDecimal("cash")),
@@ -211,8 +212,8 @@ public class FinanceService {
             .addValue("to", to, Types.DATE);
         return jdbc.query(ENTRY_SELECT + """
             WHERE e.deleted_at IS NULL
-              AND (CAST(:kind AS TEXT) IS NULL OR e.kind = CAST(:kind AS TEXT))
-              AND (CAST(:emp AS BIGINT) IS NULL OR e.employee_id = CAST(:emp AS BIGINT))
+              AND (:kind IS NULL OR e.kind = :kind)
+              AND (:emp IS NULL OR e.employee_id = :emp)
               AND (CAST(:from AS DATE) IS NULL OR e.entry_date >= CAST(:from AS DATE))
               AND (CAST(:to AS DATE) IS NULL OR e.entry_date <= CAST(:to AS DATE))
             ORDER BY e.entry_date DESC, e.id DESC
@@ -232,12 +233,12 @@ public class FinanceService {
         String category = category(r.kind(), r.category());
         Long id;
         try {
-            id = jdbc.queryForObject("""
+            id = Sql.insert(jdbc, """
                 INSERT INTO cash_entries (kind, amount, entry_date, category, note, created_by)
-                VALUES (:kind, :amount, :date, :category, :note, :by) RETURNING id
+                VALUES (:kind, :amount, :date, :category, :note, :by)
                 """, new MapSqlParameterSource().addValue("kind", r.kind()).addValue("amount", r.amount())
                 .addValue("date", r.date()).addValue("category", category).addValue("note", blankToNull(r.note()))
-                .addValue("by", adminId), Long.class);
+                .addValue("by", adminId));
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "الرصيد الافتتاحي مسجّل من قبل، عدّله بدل إضافة رصيد جديد");
         }
@@ -330,12 +331,12 @@ public class FinanceService {
             .stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "الموظف غير موجود"));
         Long id;
         try {
-            id = jdbc.queryForObject("""
+            id = Sql.insert(jdbc, """
                 INSERT INTO cash_entries (kind, amount, entry_date, note, employee_id, salary_month, created_by)
-                VALUES ('SALARY', :amount, :date, :note, :emp, :m, :by) RETURNING id
+                VALUES ('SALARY', :amount, :date, :note, :emp, :m, :by)
                 """, new MapSqlParameterSource().addValue("amount", r.amount()).addValue("date", date)
                 .addValue("note", blankToNull(r.note())).addValue("emp", r.employeeId()).addValue("m", m)
-                .addValue("by", adminId), Long.class);
+                .addValue("by", adminId));
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "راتب " + name + " عن هذا الشهر مصروف من قبل");
         }
@@ -386,7 +387,7 @@ public class FinanceService {
     }
 
     private static Entry entryRow(ResultSet rs, int i) throws SQLException {
-        Long emp = (Long) rs.getObject("employee_id", Long.class);
+        Long emp = (Long) rs.getObject("employee_id");
         Long variant = (Long) rs.getObject("variant_id", Long.class);
         return new Entry(rs.getLong("id"), rs.getString("kind"), money(rs.getBigDecimal("amount")),
             rs.getObject("entry_date", LocalDate.class), rs.getString("category"), rs.getString("note"),

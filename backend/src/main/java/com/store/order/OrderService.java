@@ -1,5 +1,6 @@
 package com.store.order;
 
+import com.store.common.Sql;
 import com.store.catalog.MovementRepository;
 import com.store.catalog.ProductVariant;
 import com.store.catalog.StockMovement;
@@ -84,10 +85,10 @@ public class OrderService {
         var p = new MapSqlParameterSource("p", phone);
         return jdbc.query("""
             SELECT COUNT(o.id) AS orders,
-                   COUNT(o.id) FILTER (WHERE o.status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED')) AS open,
-                   COUNT(o.id) FILTER (WHERE o.status = 'DELIVERED') AS delivered,
-                   COUNT(o.id) FILTER (WHERE o.status IN ('RETURNED', 'REFUSED')) AS returned,
-                   COUNT(o.id) FILTER (WHERE o.status = 'CANCELLED') AS cancelled,
+                   COUNT(CASE WHEN o.status IN ('PENDING_PAYMENT', 'PREPARING', 'SHIPPED') THEN o.id END) AS open,
+                   COUNT(CASE WHEN o.status = 'DELIVERED' THEN o.id END) AS delivered,
+                   COUNT(CASE WHEN o.status IN ('RETURNED', 'REFUSED') THEN o.id END) AS returned,
+                   COUNT(CASE WHEN o.status = 'CANCELLED' THEN o.id END) AS cancelled,
                    (SELECT b.reason FROM blocked_phones b WHERE b.phone = :p) AS block_reason,
                    EXISTS (SELECT 1 FROM blocked_phones b WHERE b.phone = :p) AS blocked,
                    EXISTS (SELECT 1 FROM users u WHERE u.phone = :p AND u.role = 'CUSTOMER' AND u.deleted_at IS NULL) AS has_account
@@ -121,15 +122,15 @@ public class OrderService {
         int safePage = Math.max(page, 0);
         String where = """
             WHERE o.deleted_at IS NULL
-              AND (CAST(:status AS TEXT) IS NULL OR o.status = CAST(:status AS TEXT))
-              AND (CAST(:payment AS TEXT) IS NULL OR o.payment_status = CAST(:payment AS TEXT))
-              AND (CAST(:source AS TEXT) IS NULL OR o.source = CAST(:source AS TEXT))
-              AND (CAST(:createdBy AS BIGINT) IS NULL OR o.created_by = CAST(:createdBy AS BIGINT))
-              AND (CAST(:from AS DATE) IS NULL OR o.created_at >= (CAST(:from AS DATE)::timestamp AT TIME ZONE 'Asia/Amman'))
-              AND (CAST(:to AS DATE) IS NULL OR o.created_at < ((CAST(:to AS DATE) + 1)::timestamp AT TIME ZONE 'Asia/Amman'))
-              AND (CAST(:q AS TEXT) IS NULL
-                   OR o.order_no ILIKE CAST(:q AS TEXT) OR o.customer_name ILIKE CAST(:q AS TEXT)
-                   OR o.phone LIKE CAST(:qPhone AS TEXT))
+              AND (:status IS NULL OR o.status = :status)
+              AND (:payment IS NULL OR o.payment_status = :payment)
+              AND (:source IS NULL OR o.source = :source)
+              AND (:createdBy IS NULL OR o.created_by = :createdBy)
+              AND (CAST(:from AS DATE) IS NULL OR o.created_at >= CONVERT_TZ(CAST(:from AS DATETIME), '+03:00', '+00:00'))
+              AND (CAST(:to AS DATE) IS NULL OR o.created_at < CONVERT_TZ(CAST(:to AS DATETIME) + INTERVAL 1 DAY, '+03:00', '+00:00'))
+              AND (:q IS NULL
+                   OR o.order_no LIKE :q OR o.customer_name LIKE :q
+                   OR o.phone LIKE :qPhone)
               AND (:deletePending = FALSE OR EXISTS (SELECT 1 FROM approval_requests a
                    WHERE a.order_id = o.id AND a.type = 'DELETE_ORDER' AND a.status = 'PENDING'))
             """ + (newWebsite ? " AND " + UNTOUCHED_WEBSITE : "");
@@ -172,7 +173,7 @@ public class OrderService {
         List<OrderItemDto> items = jdbc.query("""
             SELECT i.*, v.product_id,
                    (SELECT im.url FROM product_images im WHERE im.product_id = v.product_id
-                     ORDER BY (im.color = i.color) DESC NULLS LAST, (im.kind = 'FRONT') DESC, im.sort_order, im.id
+                     ORDER BY (im.color = i.color) DESC, (im.kind = 'FRONT') DESC, im.sort_order, im.id
                      LIMIT 1) AS image_url
             FROM order_items i JOIN product_variants v ON v.id = i.variant_id
             WHERE i.order_id = :id ORDER BY i.id
@@ -228,9 +229,9 @@ public class OrderService {
             LEFT JOIN orders o ON o.id = a.order_id
             LEFT JOIN users r ON r.id = a.requested_by
             LEFT JOIN users d ON d.id = a.decided_by
-            WHERE (CAST(:status AS TEXT) IS NULL OR a.status = CAST(:status AS TEXT))
-              AND (CAST(:orderId AS BIGINT) IS NULL OR a.order_id = CAST(:orderId AS BIGINT))
-              AND (CAST(:requestedBy AS BIGINT) IS NULL OR a.requested_by = CAST(:requestedBy AS BIGINT))
+            WHERE (:status IS NULL OR a.status = :status)
+              AND (:orderId IS NULL OR a.order_id = :orderId)
+              AND (:requestedBy IS NULL OR a.requested_by = :requestedBy)
             ORDER BY a.created_at DESC, a.id DESC
             LIMIT 200
             """, params, (rs, n) -> new ApprovalDto(
@@ -249,12 +250,12 @@ public class OrderService {
         return jdbc.query("""
             SELECT v.id, v.product_id, p.name, v.color, v.size, v.stock_qty, p.sale_price, p.status,
                    (SELECT im.url FROM product_images im WHERE im.product_id = p.id
-                     ORDER BY (im.color = v.color) DESC NULLS LAST, (im.kind = 'FRONT') DESC, im.sort_order, im.id
+                     ORDER BY (im.color = v.color) DESC, (im.kind = 'FRONT') DESC, im.sort_order, im.id
                      LIMIT 1) AS image_url
             FROM product_variants v
             JOIN products p ON p.id = v.product_id AND p.deleted_at IS NULL
-            WHERE CAST(:q AS TEXT) IS NULL OR p.name ILIKE CAST(:q AS TEXT)
-               OR v.color ILIKE CAST(:q AS TEXT) OR v.sku ILIKE CAST(:q AS TEXT)
+            WHERE :q IS NULL OR p.name LIKE :q
+               OR v.color LIKE :q OR v.sku LIKE :q
             ORDER BY (v.stock_qty > 0) DESC, p.name, v.color, v.size
             LIMIT 60
             """, params, (rs, n) -> new VariantOption(
@@ -265,7 +266,7 @@ public class OrderService {
 
     public OrderMeta meta() {
         Map<String, String> settings = new HashMap<>();
-        jdbc.query("SELECT key, value FROM app_settings WHERE key IN ('delivery_fee', 'cliq_alias', 'store_whatsapp')",
+        jdbc.query("SELECT `key`, value FROM app_settings WHERE `key` IN ('delivery_fee', 'cliq_alias', 'store_whatsapp')",
             rs -> { settings.put(rs.getString(1), rs.getString(2)); });
         List<Option> campaigns = jdbc.query(
             "SELECT id, name, platform FROM ad_campaigns ORDER BY start_date DESC, id DESC LIMIT 100",
@@ -346,13 +347,12 @@ public class OrderService {
         OrderStatus status = d.method() == PaymentMethod.CLIQ ? OrderStatus.PENDING_PAYMENT : OrderStatus.PREPARING;
         PaymentStatus payment = d.method() == PaymentMethod.CLIQ ? PaymentStatus.AWAITING_TRANSFER : PaymentStatus.UNPAID;
 
-        Long orderId = jdbc.queryForObject("""
+        Long orderId = Sql.insert(jdbc, """
             INSERT INTO orders (order_no, source, customer_id, created_by, ad_campaign_id, customer_name, phone,
                                 governorate, address, delivery_date, status, payment_method, payment_status,
                                 items_total, delivery_fee, grand_total, notes)
             VALUES (:no, :source, :customerId, :createdBy, :campaign, :name, :phone, :gov, :address, :deliveryDate,
                     :status, :method, :payment, :itemsTotal, :fee, :grand, :notes)
-            RETURNING id
             """, new MapSqlParameterSource()
             .addValue("no", nextOrderNo())
             .addValue("source", d.source())
@@ -370,7 +370,7 @@ public class OrderService {
             .addValue("itemsTotal", itemsTotal)
             .addValue("fee", d.fee())
             .addValue("grand", itemsTotal.add(d.fee()))
-            .addValue("notes", blankToNull(d.notes()), Types.VARCHAR), Long.class);
+            .addValue("notes", blankToNull(d.notes()), Types.VARCHAR));
 
         for (var e : wanted.entrySet()) {
             ProductVariant v = locked.get(e.getKey());
@@ -665,11 +665,12 @@ public class OrderService {
     /** A-YYMMDD-NNN. The upsert takes a row lock on today's counter, so concurrent orders get different numbers. */
     String nextOrderNo() {
         LocalDate today = LocalDate.now(STORE_ZONE);
-        Integer n = jdbc.queryForObject("""
-            INSERT INTO order_day_counters (day, last_value) VALUES (:d, 1)
-            ON CONFLICT (day) DO UPDATE SET last_value = order_day_counters.last_value + 1
-            RETURNING last_value
-            """, new MapSqlParameterSource().addValue("d", today, Types.DATE), Integer.class);
+        // LAST_INSERT_ID(x) remembers x for this connection, so the SELECT reads back the number this upsert set.
+        jdbc.update("""
+            INSERT INTO order_day_counters (day, `last_value`) VALUES (:d, LAST_INSERT_ID(1))
+            ON DUPLICATE KEY UPDATE `last_value` = LAST_INSERT_ID(`last_value` + 1)
+            """, new MapSqlParameterSource().addValue("d", today, Types.DATE));
+        Integer n = jdbc.queryForObject("SELECT LAST_INSERT_ID()", new MapSqlParameterSource(), Integer.class);
         return "A-" + today.format(NO_DATE) + "-" + String.format("%03d", n);
     }
 
@@ -716,7 +717,7 @@ public class OrderService {
     }
 
     private String setting(String key) {
-        return jdbc.query("SELECT value FROM app_settings WHERE key = :k", new MapSqlParameterSource("k", key),
+        return jdbc.query("SELECT value FROM app_settings WHERE `key` = :k", new MapSqlParameterSource("k", key),
             rs -> rs.next() ? rs.getString(1) : null);
     }
 

@@ -34,7 +34,7 @@ public class InventoryService {
             JOIN products p ON p.id = v.product_id AND p.deleted_at IS NULL
             JOIN categories c ON c.id = p.category_id
             WHERE (:lowOnly = FALSE OR v.stock_qty <= v.low_stock_threshold)
-              AND (CAST(:q AS TEXT) IS NULL OR LOWER(p.name) LIKE LOWER(CAST(:q AS TEXT)))
+              AND (:q IS NULL OR LOWER(p.name) LIKE LOWER(:q))
             ORDER BY (v.stock_qty <= v.low_stock_threshold) DESC, p.name, v.color, v.size
             """;
         var params = new MapSqlParameterSource()
