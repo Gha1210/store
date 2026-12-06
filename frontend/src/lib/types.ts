@@ -133,7 +133,13 @@ export type Campaign = {
 };
 export type Audience = "ALL" | "STAFF" | "CUSTOMERS";
 export type Note = { id: number; body: string; audience: Audience; showUntil: string | null; active: boolean; authorName: string; createdAt: string };
-export type StoreSettings = { deliveryFee: number; cliqAlias: string; storeWhatsapp: string };
+export type StoreSettings = { deliveryFee: number; cliqAlias: string; storeWhatsapp: string; maxOpenOrders: number };
+
+/** A phone that may not order on the website (admin only). */
+export type BlockedPhone = {
+  phone: string; reason: string | null; blockedByName: string | null; createdAt: string;
+  lastCustomerName: string | null; websiteOrders: number;
+};
 
 /** Saturday first, like the store's week. */
 export const WEEK: { day: number; label: string }[] = [

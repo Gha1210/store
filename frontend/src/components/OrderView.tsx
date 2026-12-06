@@ -105,6 +105,22 @@ export default function OrderView({ area }: { area: Area }) {
     }
   }
 
+  /** Website orders only: stop this phone ordering on the site again (fake or repeat-refused orders). */
+  async function blockPhone() {
+    if (!o) return;
+    const reason = prompt(`حظر الرقم ${o.phone} من الطلب عبر الموقع؟\nاكتب السبب (اختياري). يمكن إلغاء الحظر من الإعدادات.`);
+    if (reason === null) return;
+    setBusy(true); setError(""); setMsg("");
+    try {
+      await api("admin/blocked-phones", { method: "POST", ...json({ phone: o.phone, reason }) });
+      setMsg("تم حظر الرقم من الطلب عبر الموقع. الطلب نفسه لم يتغير.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function decide(approve: boolean) {
     if (!o?.pendingDelete) return;
     if (approve && !confirm("الموافقة تحذف الطلب وتعيد قطعه إلى المخزون. متابعة؟")) return;
@@ -145,6 +161,9 @@ export default function OrderView({ area }: { area: Area }) {
             <a className="btn btn-primary" href={`/print/orders/${o.id}`} target="_blank" rel="noreferrer">
               <Icon name="printer" size={18} />طباعة الملصق
             </a>
+            {admin && o.source === "WEBSITE" && (
+              <button className="btn" onClick={blockPhone} disabled={busy}>حظر الرقم</button>
+            )}
             {admin
               ? <button className="btn btn-danger" onClick={remove} disabled={busy}>حذف الطلب</button>
               : <button className="btn btn-danger" onClick={remove} disabled={busy || Boolean(o.pendingDelete)}>طلب حذف</button>}

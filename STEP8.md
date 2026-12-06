@@ -1,6 +1,6 @@
 # Step 8: customer storefront
 
-Status: **backend done** (this file). Admin screens for the new settings and the storefront pages come next.
+Status: **backend and admin additions done**. The storefront pages come next.
 
 ## Rules (agreed with the owner, 2026-12-06)
 - **Guest checkout.** Customers order with name, phone, governorate and address. An account (phone + password)
@@ -68,8 +68,25 @@ Admin:
 ## Tests
 12 new tests in `shop/ShopIT` (124 in total, all pass).
 
+## Admin screens
+- **الإعدادات** has a new field, "حد الطلبات المفتوحة لكل رقم (الموقع)": 0 to 50, and 0 means no limit.
+- **الإعدادات** also has a new card, "الأرقام المحظورة من الطلب عبر الموقع". Type a phone in any format plus an
+  optional reason, then press "حظر الرقم". The list shows the number, the latest customer name used with it, how
+  many website orders it placed, and when and by whom it was blocked. "إلغاء الحظر" asks before it removes the
+  block.
+- On a **website order's page** the admin has a "حظر الرقم" button. It asks for a reason and blocks the order's
+  phone. The order itself does not change; cancel it separately if it was fake. Employees don't see this button.
+
+## Testing on a throwaway copy
+`.claude/launch.json` has two extra entries, `backend-qa` (port 8081, database `store_qa`) and `frontend-qa`
+(port 3001). Copy the database first, for example:
+
+    docker exec store-db psql -U store -d postgres -c "CREATE DATABASE store_qa"
+    docker exec store-db sh -c "pg_dump -U store store | psql -q -U store store_qa"
+
+Drop it afterwards with `DROP DATABASE store_qa WITH (FORCE)`.
+
 ## Still to do in Step 8
-- Admin: a "max open orders" field on the settings page, and a blocked-phones screen.
 - Storefront pages (Arabic, right to left, built for phones, pages built on the server for SEO).
 - The staff `/login` page sends every role that isn't EMPLOYEE to `/admin`. A customer signing in there gets
   403 on every call, so there is no leak, but they should be sent to the shop instead.

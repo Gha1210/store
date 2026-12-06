@@ -12,6 +12,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "backend-qa",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "export JAVA_HOME=$HOME/tools/jdk21; export PATH=$JAVA_HOME/bin:$HOME/tools/maven/bin:$PATH; export JWT_SECRET=qa-only-secret-$(openssl rand -hex 24); export DB_URL=jdbc:postgresql://localhost:5432/store_qa; export CORS_ORIGINS=http://localhost:3001; export PUBLIC_BASE_URL=http://localhost:8081; cd backend && mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8081"],
+      "port": 8081
+    },
+    {
+      "name": "frontend-qa",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd frontend && BACKEND_URL=http://localhost:8081 npx next dev -p 3001"],
+      "port": 3001
     }
   ]
 }
