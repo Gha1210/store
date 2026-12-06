@@ -7,7 +7,7 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     region: frankfurt          # closest Render region to Jordan / Hostinger's EU servers
-    plan: starter              # the free plan sleeps after 15 min and wakes up slowly
+    plan: free                 # sleeps after 15 min idle (first visit then waits ~1 min); upgrade to starter later
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
